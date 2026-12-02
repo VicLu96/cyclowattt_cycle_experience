@@ -197,7 +197,7 @@ The start time defaults to yesterday 03:00 UTC, so it can't collide with a real 
 The app now runs a whole rideout. Steps, each shown in a step bar at the top:
 
 - **Rider:** 1 name → 2 join (press **Join rideout**) → 3 power source → 4 wait for the start → 5 ride.
-- **Host:** 1 open the lobby → 2 invite riders → 3 own power source (the host rides too) → 4 see who's here and who is ready, pick a route, **Start the rideout** → 5 ride.
+- **Host:** 1 open the lobby → 2 invite riders → 3 own power source (the host rides too; optional for starting) → 4 see who's here and who is ready, pick a route, **Start the rideout** → 5 ride.
 
 How the ride works (plan §5.2–5.3):
 
@@ -208,7 +208,7 @@ How the ride works (plan §5.2–5.3):
 Checked locally with three tabs of the built-in browser, using simulated power:
 
 - The name step shows whether the host is online. Joining took 0.3–0.4 s.
-- The host's "Who's here" list showed each rider's power source and "✓ ready". The start button stays disabled until the host has a power source.
+- The host's "Who's here" list showed each rider's power source and "✓ ready". The host can start at any time, also without their own power source. A short note and a confirmation name whoever has none ("you" for the host); they stay at the start line until they connect one, which also works during the ride (checked: the host started without a device, then connected simulated power mid-ride and rode off).
 - After the start, every tab counted down from 5 and the riders' positions and watts appeared on all screens. At 300 W against 150 W, the gap grew as expected.
 - **Late join:** a third rider joined during the ride, saw "The rideout is under way", connected power and pressed **Start riding**. Their clock counts from the group start.
 - **Finish and results:** finish times were interpolated at the line (1:10 and 1:13). When the host ended the rideout, all three tabs showed the same results, including "did not finish (0.27 km)".

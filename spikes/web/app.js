@@ -627,24 +627,36 @@ async function host(code, rideout = findMine(code)) {
     renderStart();
   }
 
+  // Who hasn't connected a power source yet: "you" (the host) first, then the riders.
+  // Nobody has to wait for it: the host can always start. Whoever has no power source stays at the start line
+  // until they connect one, which also works during the ride.
+  const missingPower = () => [...(card.source ? [] : ['you']), ...connectedRiders().filter((r) => !isReady(r.device)).map((r) => r.name || 'a rider')];
+  const nameList = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const missingText = (xs) => {
+    const s = nameList(xs);
+    return `${s.charAt(0).toUpperCase()}${s.slice(1)} ${xs.length === 1 && xs[0] !== 'you' ? "hasn't" : "haven't"} connected a power source yet.`;
+  };
+  const missingEffect = (xs) =>
+    `${xs.length === 1 && xs[0] === 'you' ? 'you stay at the start line until you connect one' : 'whoever has none stays at the start line until they connect one'}, which also works during the ride.`;
+
   function renderStart() {
     const here = connectedRiders();
-    const notReady = here.filter((r) => !isReady(r.device));
-    $('startBtn').disabled = started || !card.source;
+    const missing = missingPower();
+    $('startBtn').disabled = started;
     let hint;
     if (started) hint = 'The rideout has started.';
-    else if (!card.source) hint = 'First connect your own power source (step 3): as the host, you ride too.';
-    else if (!here.length) hint = 'Nobody has joined yet. Wait for riders, or start and ride alone: riders can still join after the start.';
-    else if (notReady.length)
-      hint = `${notReady.map((r) => r.name || 'A rider').join(', ')} ${notReady.length === 1 ? "hasn't" : "haven't"} connected a power source yet. Wait a moment, or start anyway.`;
-    else hint = `Everyone is ready: ${here.length + 1} riders. Everyone gets a 5-second countdown.`;
+    else {
+      const who = !here.length ? 'Nobody has joined yet: wait for riders, or start and ride alone (riders can still join after the start).' : missing.length ? '' : `Everyone is ready: ${here.length + 1} riders.`;
+      const power = missing.length ? `${missingText(missing)} You can start anyway: ${missingEffect(missing)}` : '';
+      hint = [who, power, 'Everyone gets a 5-second countdown.'].filter(Boolean).join(' ');
+    }
     $('startHint').textContent = hint;
     const n = here.length;
     setSteps('hostSteps', {
       open: announced ? 'done' : 'current',
       invite: n ? 'done' : announced ? 'current' : '',
       power: card.source ? 'done' : 'current',
-      start: started ? 'done' : card.source && announced ? 'current' : '',
+      start: started ? 'done' : announced ? 'current' : '',
       ride: started ? (ended ? 'done' : 'current') : '',
     });
     $('hostSteps').children[1].textContent = n ? `Invite riders (${n} joined)` : 'Invite riders';
@@ -652,15 +664,10 @@ async function host(code, rideout = findMine(code)) {
 
   // ---- step 4: start ----
   $('startBtn').onclick = () => {
-    if (started || !card.source) return;
-    const notReady = connectedRiders().filter((r) => !isReady(r.device));
-    if (
-      notReady.length &&
-      !confirm(
-        `${notReady.map((r) => r.name || 'A rider').join(', ')} ${notReady.length === 1 ? "hasn't" : "haven't"} connected a power source yet. They can still connect one during the ride, but they stay at the start line until they do.\n\nStart now?`,
-      )
-    )
-      return;
+    if (started) return;
+    const missing = missingPower();
+    const effect = missingEffect(missing);
+    if (missing.length && !confirm(`${missingText(missing)} ${effect.charAt(0).toUpperCase()}${effect.slice(1)}\n\nStart now?`)) return;
     started = true;
     startAt = performance.now() + COUNTDOWN_MS;
     toRiders({ t: 'start', inMs: COUNTDOWN_MS, route: routeId });
