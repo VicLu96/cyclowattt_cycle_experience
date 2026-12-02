@@ -107,6 +107,13 @@ let addressChangedAt = null;
 
 async function pollLan() {
   let info = null;
+  if (isPublicSite) {
+    // GitHub Pages and other web hosts have no /__cw/lan: don't even ask.
+    lan = { state: 'none' };
+    clearInterval(lanTimer);
+    for (const fn of lanListeners) fn(lan);
+    return;
+  }
   try {
     const res = await fetch('/__cw/lan', { cache: 'no-store' });
     if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) info = await res.json();
@@ -550,6 +557,13 @@ async function host(code, rideout = findMine(code)) {
         const m = JSON.parse(e.data);
         if (m.t === 'ping') peer.state.send(JSON.stringify({ t: 'pong', id: m.id, ts: m.ts }));
       };
+      peer.ctrl.onmessage = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.t === 'name') {
+          r.name = String(m.name ?? '').trim().slice(0, LIMITS.hostName);
+          renderRiders();
+        }
+      };
       peer.ctrl.onopen = () => {
         r.openAt = since();
         r.status = 'connected';
@@ -611,6 +625,14 @@ async function join(code, knownInfo = null) {
   let info = knownInfo;
   $('joinCodeShown').textContent = code;
   $('leave').textContent = 'Leave rideout';
+  // Riders who arrive by link never see the start screen, so the lobby has its own name field.
+  $('joinName').value = myName();
+  $('joinName').addEventListener('change', () => {
+    $('name').value = $('joinName').value;
+    localStorage.setItem('cw.name', myName());
+    sessionStorage.setItem('cw.name', myName());
+    if (peer?.ctrl.readyState === 'open') peer.ctrl.send(JSON.stringify({ t: 'name', name: myName() }));
+  });
 
   function renderInfo() {
     $('joinTitle').textContent = info?.name ?? `Rideout ${code}`;
