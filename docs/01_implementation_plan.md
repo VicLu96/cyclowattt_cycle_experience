@@ -369,8 +369,8 @@ Video mode (own GPS-tagged footage, playback rate = rider speed ÷ recorded spee
 
 1. Which smart trainer(s) do you have or can borrow? This decides FTMS vs FE-C.
 2. Vite + React (recommended) or Next.js as in the outline?
-3. Hosting: GitHub Pages, Vercel or Cloudflare Pages? Any static host works now.
-4. Repository: local git for now, or a GitHub repo (public or private)? Which licence (MIT)?
+3. ~~Hosting~~: decided 2026-12-02, GitHub Pages (section 12).
+4. ~~Repository~~: decided 2026-12-02, public GitHub repo. Still open: which licence (MIT)? Without one, others may read the code but not reuse it.
 5. Is 20 riders the right MVP target, and are the four inferred phases right?
 
 ## 11. Independent review (2026-12-02)
@@ -423,3 +423,5 @@ The Phase 0 spikes settle these.
 | Date | Decision | Notes |
 | --- | --- | --- |
 | 2026-12-02 | The ride runs in the host's browser tab; public Nostr relays introduce riders; a free TURN service relays for strict routers. No server of ours. | Chosen over a Cloudflare Worker and over a host-installed server app with a tunnel. A host app can still be added later behind the `Signalling` interface if TURN becomes a problem |
+| 2026-12-02 | Code on GitHub as a public repository (VicLu96/cyclowattt_cycle_experience) with the whole project; the web pages are published on GitHub Pages by a GitHub Actions workflow | Answers open questions 3 and 4 (hosting, repository). Licence still open |
+| 2026-12-02 | Rideouts: hosts plan and publish a rideout (name, description, now or later, published or private); anyone opening the app sees published rideouts and joins from the list or with a code | Published listings are stored Nostr events (NIP-78, kind 30078) with expiration; cancelling publishes a "cancelled" version instead of deleting (see results 2d). Built in the spike pages for now; moves into the real app with Phase 2 |

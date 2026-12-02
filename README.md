@@ -2,9 +2,12 @@
 
 A self-hosted group ride for indoor cycling, in the spirit of Zwift. One rider hosts a ride in their own browser tab; friends join with a code and ride together on their smart trainers. There is no server: the host's tab is the ride server, and public Nostr relays only introduce the browsers to each other.
 
-**Try the network test:** https://viclu96.github.io/cyclowattt_cycle_experience/network.html. Use Chrome or Edge; nothing to install.
+**Open the app:** https://viclu96.github.io/cyclowattt_cycle_experience/. Use Chrome or Edge; nothing to install.
 
-Status (2026-12-02): Phase 0, risk spikes. The test page proves that riders find a host and connect directly. Trainer control, physics and the ride view come next.
+- **Plan a rideout:** name, description, now or later. Publish it in the list or keep it private.
+- **Join:** pick a published rideout from the list, or use a friend's code or link.
+
+Status (2026-12-02): Phase 0 prototype. Riders find a host, see its rideouts and connect directly. Trainer control, physics and the ride view come next.
 
 ## Documents
 
@@ -22,6 +25,6 @@ Run it locally:
 ```
 cd spikes
 npm install
-npm run dev        # http://localhost:5173/network.html
-npm run dev:lan    # https://<this PC's address>:5443/network.html for phones on the same Wi-Fi
+npm run dev        # http://localhost:5173/
+npm run dev:lan    # https://<this PC's address>:5443/ for phones on the same Wi-Fi
 ```

@@ -77,6 +77,7 @@ export class RelayPool {
     this.relays = new Map(urls.map((url) => [url, { url, state: 'idle', backoffMs: 2000, ok: 0, rejected: 0, delivered: 0, lastMsg: '', connectMs: null }]));
     this.subs = new Map();
     this.seen = new Set();
+    this.outbox = new Map(); // recent events, re-sent to relays that connect late
     this.stopped = false;
   }
 
@@ -102,7 +103,10 @@ export class RelayPool {
       r.state = 'open';
       r.connectMs = Math.round(performance.now() - t0);
       r.backoffMs = 2000;
-      for (const [subId, sub] of this.subs) this.#send(r, ['REQ', subId, { ...sub.filter, since: nowSec() - 60 }]);
+      for (const [subId, sub] of this.subs) this.#send(r, ['REQ', subId, { since: nowSec() - 60, ...sub.filter }]);
+      for (const o of this.outbox.values()) {
+        if (!o.sentTo.has(r.url) && Date.now() - o.at < 60000 && this.#send(r, ['EVENT', o.ev])) o.sentTo.add(r.url);
+      }
       this.log(`relay open ${r.url} (${r.connectMs} ms)`);
     };
     ws.onmessage = (m) => this.#onMessage(r, m.data);
@@ -153,20 +157,24 @@ export class RelayPool {
     }
   }
 
+  // `since` defaults to one minute ago (live messages only); pass your own `since` to get older stored events.
   subscribe(filter, onEvent) {
     const subId = randomId();
     this.subs.set(subId, { filter, onEvent });
-    for (const r of this.relays.values()) this.#send(r, ['REQ', subId, { ...filter, since: nowSec() - 60 }]);
+    for (const r of this.relays.values()) this.#send(r, ['REQ', subId, { since: nowSec() - 60, ...filter }]);
     return () => {
       this.subs.delete(subId);
       for (const r of this.relays.values()) this.#send(r, ['CLOSE', subId]);
     };
   }
 
+  // Sends to every open relay now, and to relays that open within the next minute.
   publish(ev) {
-    let sent = 0;
-    for (const r of this.relays.values()) if (this.#send(r, ['EVENT', ev])) sent++;
-    return sent;
+    const o = { ev, at: Date.now(), sentTo: new Set() };
+    this.outbox.set(ev.id, o);
+    for (const [id, old] of this.outbox) if (Date.now() - old.at > 60000) this.outbox.delete(id);
+    for (const r of this.relays.values()) if (this.#send(r, ['EVENT', ev])) o.sentTo.add(r.url);
+    return o.sentTo.size;
   }
 
   status() {

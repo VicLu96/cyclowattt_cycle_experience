@@ -7,7 +7,7 @@
 | Spike | Status | Result | What changes in the plan |
 | --- | --- | --- | --- |
 | 1. Trainer | Not started | Waiting for your trainer model | — |
-| 2. Network | Partly done | Public Nostr relays work as meeting points: 32 of 36 relays passed our events, and a join on one PC took 2.7 s. The test from a phone on mobile data, with TURN, is still open | Default relay list; cap ICE gathering at about 1 s |
+| 2. Network | Partly done; rideouts app built on it | Public Nostr relays work as meeting points: 32 of 36 relays passed our events, and a join on one PC took 2.7 s. The test from a phone on mobile data, with TURN, is still open | Default relay list; cap ICE gathering at about 1 s |
 | 3. Hidden host | Done, except the 6-minute run | Hidden or covered window: main-thread timers drop to 1 Hz. A dedicated Worker clock keeps 10 Hz | Every periodic loop (physics, rider state, host relay) runs on a Worker clock |
 | 4. Strava | Files ready | Two valid FIT files (with and without GPS) | Waiting for your upload |
 
@@ -77,7 +77,38 @@ Testing reloads found a real bug:
   - The host and rider views fit a 375 px phone screen.
 - **Not yet tried with a real phone.**
 
-### 2d. Still open: a phone on mobile data, with TURN
+### 2d. Published rideouts (stored listings)
+
+Script: `node network/listing-check.mjs`. It tests whether relays can hold a rideout listing while the host's browser is closed. The listing is a NIP-78 app-data event (kind 30078) with the rideout id as `d` tag, the directory tag `t`, and a NIP-40 expiration. Test listings used their own tag and a 10-minute expiry, and were deleted afterwards.
+
+- **28 of 36** relays stored the listing.
+- **16** handled the full cycle: stored it, replaced it when edited, and deleted it on request (NIP-09). This includes nos.lol, relay.primal.net, relay.snort.social, nostr.mom, relay.nostr.net and offchain.pub, now the default relays.
+- relay.damus.io refused connections twice that day and was dropped from the defaults. One relay refuses writes from the country this PC is in.
+
+**What the app does with this** (`spikes/web/index.html` + `app.js`, `lib/rideouts.js`):
+
+- **Start screen:**
+  - *Published rideouts*: live list from the relays. Live lobbies come first ("Live now · n riders"), then upcoming ones by start time.
+  - *My rideouts*: rideouts planned in this browser, with Open lobby, Copy invite link and Cancel.
+  - *Plan a rideout*: name, description, start now or later, published or private.
+  - *Join with a code*.
+- **Host lobby:** shows the name and description, with **Edit name and description**. Edits reach connected riders right away (over the data channel) and update the published listing. While the lobby is open, the host sends a "live" beacon every 10 s with the rider count.
+- **Rider:** sees the name, description, host and start time, also when joining by code (looked up in the published list). Riders who join before the host waits in the lobby and connect by themselves when the host opens it.
+- **Checked in the browser, with three tabs:**
+  - published listing found on all 6 relays by a separate client
+  - early rider waits, then connects by itself when the lobby opens
+  - list shows "Live now · 1 rider"
+  - edits reach the rider and the list within seconds
+  - closing the lobby: the rider sees "host left" and the list drops "Live now"
+  - cancel removes the rideout from the list
+
+**A pitfall found while testing, and the fix:**
+
+- **What happened:** one relay (offchain.pub) missed both the edit and the cancellation of a test rideout. The other five had deleted every version, so the stale original was the only copy left, and a fresh client would have listed it again.
+- **The fix:** cancelling now publishes a *cancelled* version instead of a deletion, because the newest version always wins. The browser also keeps the cancelled marker, and re-sends the latest version of each of its rideouts whenever the app opens (and every 5 minutes on the start screen), so a relay that missed an update catches up.
+- **Checked:** the second test rideout showed as *cancelled* on all 6 relays.
+
+### 2e. Still open: a phone on mobile data, with TURN
 
 This test needs two things from you:
 

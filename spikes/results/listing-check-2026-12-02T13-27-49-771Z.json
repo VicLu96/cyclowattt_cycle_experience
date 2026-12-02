@@ -1,0 +1,316 @@
+{
+  "date": "2026-12-02T13:27:49.773Z",
+  "kind": 30078,
+  "tag": "cyclowattt-rideouts-test",
+  "results": [
+    {
+      "url": "wss://fanfares.nostr1.com",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://no.str.cr",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.hifish.org",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.liberty.fans",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://nostrelay.circum.space",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.angor.io",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.nostr.com",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.nostr.net",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.nostrhub.fr",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.primal.net",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.snort.social",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.wavlake.com",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://soloco.nl",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://nos.lol",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.mom",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://offchain.pub",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.azzamo.net",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.overmind.lol",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": [
+        "delete reject: error: relay experienced an error trying to publish the latest event"
+      ]
+    },
+    {
+      "url": "wss://nostr.sathoarder.com",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.dwadziesciajeden.pl",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.fundstr.me",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.guggero.org",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": []
+    },
+    {
+      "url": "wss://relay.minibolt.info",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": [
+        "delete reject: error: relay experienced an error trying to publish the latest event"
+      ]
+    },
+    {
+      "url": "wss://relay.mostro.network",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.oxtr.dev",
+      "accepted": true,
+      "stored": true,
+      "replaced": true,
+      "deleted": false,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr-01.yakihonne.com",
+      "accepted": true,
+      "stored": true,
+      "replaced": false,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.data.haus",
+      "accepted": true,
+      "stored": true,
+      "replaced": false,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://bucket.coracle.social",
+      "accepted": true,
+      "stored": true,
+      "replaced": false,
+      "deleted": false,
+      "notes": [
+        "after edit: versions 1,2"
+      ]
+    },
+    {
+      "url": "wss://relay.ditto.pub",
+      "accepted": true,
+      "stored": false,
+      "replaced": false,
+      "deleted": true,
+      "notes": []
+    },
+    {
+      "url": "wss://yabu.me",
+      "accepted": false,
+      "stored": false,
+      "replaced": false,
+      "deleted": true,
+      "notes": [
+        "reject: blocked: this country not allowed",
+        "edit reject: blocked: this country not allowed"
+      ]
+    },
+    {
+      "url": "wss://nostr-pub.wellorder.net",
+      "accepted": null,
+      "stored": false,
+      "replaced": false,
+      "deleted": false,
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://nostr.chaima.info",
+      "accepted": null,
+      "stored": false,
+      "replaced": false,
+      "deleted": false,
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://relay.masize.com",
+      "accepted": null,
+      "stored": false,
+      "replaced": false,
+      "deleted": false,
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://relay.notoshi.win",
+      "accepted": null,
+      "stored": false,
+      "replaced": false,
+      "deleted": false,
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://relay.damus.io",
+      "accepted": null,
+      "stored": false,
+      "replaced": false,
+      "deleted": false,
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://relay.nostr.band",
+      "accepted": null,
+      "stored": false,
+      "replaced": false,
+      "deleted": false,
+      "notes": [
+        "connect error"
+      ]
+    }
+  ]
+}
