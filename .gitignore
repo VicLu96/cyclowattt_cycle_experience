@@ -4,3 +4,4 @@ dist/
 
 # generated test files (rebuild with: npm run make-fit)
 spikes/strava-fit/out/
+spikes/tools/circuit/.cache/

@@ -1,9 +1,11 @@
 // CycloWattt 3D viewer (plan 03, §8; milestone M0). Shows the ride graphics without a bike, a trainer or other
 // riders: a rider rides the route on its own, and you can scrub, change speed, camera and light, and watch the numbers.
-// M0 uses a formula test route; M1 brings the real Ägerisee loop.
+// Circuits with real terrain come from circuit packs (tools/circuit/build.mjs); the formula test routes from M0
+// are still offered for comparison.
 import { createWorld, TIMES } from './world/world.js';
 import { syntheticCircuit } from './world/synthetic.js';
-import { buildTerrain } from './world/terrain.js';
+import { buildTerrain, buildFarTerrain, buildWater } from './world/terrain.js';
+import { loadCircuitPack } from './world/pack.js';
 import { buildRoad } from './world/road.js';
 import { createRider } from './world/rider.js';
 import { createCameras, CAMERA_MODES } from './world/cameras.js';
@@ -14,9 +16,11 @@ import { ROUTES } from './lib/routes.js';
 const $ = (id) => document.getElementById(id);
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const SPEEDS = [1, 2, 5, 20];
+const CIRCUITS = [{ id: 'aegerisee', name: 'Ägerisee loop (real terrain)', pack: './circuits/aegerisee/' }];
 const params = new URLSearchParams(location.search);
+const known = (id) => CIRCUITS.some((c) => c.id === id) || ROUTES.some((r) => r.id === id);
 const state = {
-  route: ROUTES.some((r) => r.id === params.get('route')) ? params.get('route') : 'rolling',
+  route: known(params.get('route')) ? params.get('route') : CIRCUITS[0].id,
   d: Math.max(0, Number(params.get('d')) || 0),
   speed: SPEEDS.includes(Number(params.get('speed'))) ? Number(params.get('speed')) : 1,
   cam: CAMERA_MODES[params.get('cam')] ? params.get('cam') : 'chase',
@@ -28,7 +32,10 @@ const MASS = 83; // rider + bike, kg
 
 // ---- controls ------------------------------------------------------------------------------------
 const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
-$('route').append(...ROUTES.map((r) => option(r.id, `${r.name} (${(r.length / 1000).toFixed(r.length < 10000 ? 1 : 0)} km)`)));
+$('route').append(
+  ...CIRCUITS.map((c) => option(c.id, c.name)),
+  ...ROUTES.map((r) => option(r.id, `Test: ${r.name} (${(r.length / 1000).toFixed(r.length < 10000 ? 1 : 0)} km)`)),
+);
 $('cam').append(...Object.entries(CAMERA_MODES).map(([k, v]) => option(k, v)));
 $('tod').append(...Object.entries(TIMES).map(([k, v]) => option(k, v.label)));
 $('route').value = state.route;
@@ -74,23 +81,49 @@ await frame();
 const t0 = performance.now();
 const world = createWorld($('c'));
 world.setTimeOfDay(state.tod);
-status('Laying out the road…');
-await frame();
-const circuit = syntheticCircuit(state.route);
+const packDef = CIRCUITS.find((c) => c.id === state.route);
+let circuit;
+let terrain;
+let terrainMs;
+let extraTris = '';
+if (packDef) {
+  const pack = await loadCircuitPack(packDef.pack, async (t) => {
+    status(t);
+    await frame();
+  });
+  status('Building the landscape…');
+  await frame();
+  const tTerrain = performance.now();
+  const { mid, far, lake } = pack;
+  const area = { minX: mid.minX, maxX: mid.maxX, minZ: mid.minZ, maxZ: mid.maxZ };
+  // Under the lake the ground is lowered, so the water surface sits cleanly on top.
+  const base = lake ? (x, z) => (lake.at(x, z) ? lake.level - 2.5 : mid.at(x, z)) : mid.at;
+  terrain = buildTerrain(world.scene, pack.path, { base, area, isWater: lake?.at, floorY: far.min - 60 });
+  const ring = buildFarTerrain(world.scene, far, area);
+  const water = lake ? buildWater(world.scene, mid, lake) : null;
+  terrainMs = performance.now() - tTerrain;
+  world.scene.fog.density = 0.00011; // real mountains on the horizon: much thinner haze than the test routes
+  extraTris = `far ${(ring.triangles / 1000).toFixed(0)} k tri${water ? `, lake ${water.quads} quads` : ''}`;
+  circuit = { name: pack.meta.name, about: pack.meta.about, route: pack.route, path: pack.path, credits: pack.meta.credits };
+} else {
+  status('Laying out the road…');
+  await frame();
+  circuit = syntheticCircuit(state.route);
+  status('Building the landscape…');
+  await frame();
+  const tTerrain = performance.now();
+  terrain = buildTerrain(world.scene, circuit.path);
+  terrainMs = performance.now() - tTerrain;
+}
 const path = circuit.path;
-status('Building the landscape…');
-await frame();
-const tTerrain = performance.now();
-const terrain = buildTerrain(world.scene, path);
-const terrainMs = performance.now() - tTerrain;
 buildRoad(world.scene, path, { maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
 const rider = createRider({ jersey: 0xff6a00 });
 world.scene.add(rider.object);
 const cams = createCameras(world.camera, $('c'), path, terrain.heightAt);
 cams.set(state.cam);
 const buildMs = performance.now() - t0;
-$('about').textContent = `${circuit.name}: ${(path.length / 1000).toFixed(1)} km, ${circuit.route.gain} m climbing. ${circuit.credits}`;
-$('credits').textContent = '';
+$('about').textContent = `${circuit.name}: ${(path.length / 1000).toFixed(1)} km, ${circuit.route.gain} m climbing.${circuit.about ? ` ${circuit.about}` : ''}`;
+$('credits').textContent = circuit.credits;
 state.d = Math.min(state.d, path.length);
 $('scrub').max = Math.floor(path.length);
 $('loading').hidden = true;
@@ -190,7 +223,7 @@ function simulate(dt) {
     rem -= h;
     v = speedStep(v, { power: state.watts, grade: route.gradeAt(state.d), massKg: MASS, altM: route.eleAt(state.d) }, h);
     state.d += v * h;
-    if (state.d >= path.length) state.d = 0; // open test route: start again
+    if (state.d >= path.length) state.d = path.closed ? state.d - path.length : 0; // a loop: next lap; a test route: start again
   }
 }
 
@@ -218,6 +251,7 @@ function showStats(now) {
     ['Speed', `${(v * 3.6).toFixed(1)} km/h`],
     'sep',
     ['Terrain', `${terrain.stats.chunks} chunks, ${(terrain.stats.vertices / 1000).toFixed(0)} k vertices`],
+    extraTris ? ['', extraTris] : null,
     ['Built in', `${(buildMs / 1000).toFixed(1)} s (land ${(terrainMs / 1000).toFixed(1)} s)`],
   ].filter(Boolean);
   $('stats').replaceChildren(

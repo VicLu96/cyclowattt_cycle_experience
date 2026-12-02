@@ -65,6 +65,19 @@ Their code is a single file with many themes (seasons, Christmas, coast). We tak
 - a small enough area to keep the data light
 
 **Chosen: Ägerisee loop** (confirmed 2026-12-02), the road around Lake Ägeri: Unterägeri → Oberägeri → Morgarten → back along the other shore.
+
+**Found in M1 (2026-12-02): there is no road along the southwest shore.** Cars can only go out and back. The bike router's loop leaves the lake after Morgarten and climbs a farm track over the hill to 1045 m, with pitches over 40 %. That's not rideable, so the circuit needs a decision. Measured with the M1 tools (OSM routing + swisstopo heights):
+
+| Option | Length | Climbing | Height range | Steepest 200 m |
+| --- | --- | --- | --- | --- |
+| A: lake road there and back (Unterägeri → Oberägeri → Morgarten → back) | 13.5 km | 39 m | 725–735 m | 2.5 % |
+| B: Raten loop (Oberägeri → Raten pass → Biberbrugg → Rothenthurm → Sattel → Morgarten → lake road) | 34.6 km | 622 m | 725–1106 m | 10.8 % |
+| Current preview (over the hill on the southwest side) | 15.9 km | 356 m | 725–1045 m | > 40 % |
+
+- **A** keeps the lake beside you all the time. It needs "there and back" support: a U-turn at each end, and the road drawn once.
+- **B** is a real cycling loop with a pass climb. It covers about four times the area, so it needs terrain level of detail sooner (M7). A waypoint near Raten still makes a short out-and-back and has to be moved.
+
+The preview in the viewer uses the current version until this is decided.
 - It fits all of the above, on public roads that are popular with cyclists.
 - The data area is about 7 × 4 km, plus the horizon.
 - The exact length and climbing come out of the first pipeline run.
@@ -91,7 +104,9 @@ All checked against swisstopo's download service (STAC API, `data.geo.admin.ch/a
 
 | Data | Source | Resolution / format | Used for |
 | --- | --- | --- | --- |
-| Terrain height | **swissALTI3D** (`ch.swisstopo.swissalti3d`) | 0.5 m and 2 m, cloud-optimised GeoTIFF | Road heights (0.5 m), near terrain (2 m), mid and far terrain (from the files' built-in overviews) |
+| Terrain height | **swissALTI3D** (`ch.swisstopo.swissalti3d`) | 0.5 m and 2 m, cloud-optimised GeoTIFF; the 0.5 m files also hold 1, 2 and 4 m levels | Road heights (the 1 m level, read only along the road) |
+| Terrain height, regional | **swissALTIRegio** (`ch.swisstopo.swissaltiregio`), found in M1 | 10 m, one cloud-optimised GeoTIFF for Switzerland and its surroundings, with 40, 80, 160 m … levels | Mid terrain (10 m) and the far ring (the 40 m level). Much lighter than swissALTI3D overviews |
+| Vegetation height | NFI vegetation height model (BAFU, `ch.bafu.landesforstinventar-vegetationshoehenmodell_lidar`), found in M1 | Cloud-optimised GeoTIFF | Candidate for tree positions and heights in M3, instead of computing surface minus terrain ourselves |
 | Aerial photo | **SWISSIMAGE 10 cm** (`ch.swisstopo.swissimage-dop10`) | 0.1 m and 2 m, cloud-optimised GeoTIFF | Ground colour in the middle distance and far away (2 m and overviews); not used close to the road |
 | Surface height (incl. trees, buildings) | **swissSURFACE3D Raster** (`ch.swisstopo.swisssurface3d-raster`) | 0.5 m, cloud-optimised GeoTIFF | Minus the terrain = height above ground: building heights, and tree positions and heights near the road |
 | 3D buildings with roofs | swissBUILDINGS3D 3.0 beta | Per 1:25,000 map sheet, DWG / FileGDB only | Later. Needs GDAL and heavy conversion; v1 extrudes OSM footprints |
@@ -106,7 +121,7 @@ All checked against swisstopo's download service (STAC API, `data.geo.admin.ch/a
 - This is confirmed in milestone M1, the first step.
 
 **Licences and credits:**
-- **swisstopo:** free geodata since 2021, with the source named: "© swisstopo". Re-check the exact credit wording in M1.
+- **swisstopo:** free geodata, also for commercial use; naming the source is the only condition, as "© swisstopo" or "Source: Federal Office of Topography swisstopo" (checked in M1 against swisstopo's [conditions](https://www.swisstopo.admin.ch/en/conditions-geodata) and [attribution FAQ](https://www.swisstopo.admin.ch/en/source-reference-ogd-swisstopo)).
 - **OpenStreetMap:** "© OpenStreetMap contributors", under the ODbL.
   - The OSM-derived part of the circuit pack is a derived database. Since the repository is public, that part is marked as ODbL in the pack's README, as golden-hour-ride does.
   - The Overpass usage policy is respected: one query per circuit build, cached.
@@ -170,9 +185,15 @@ Command: `npm run circuit -- aegerisee`. Each stage writes its output and its ow
 
 | Ring | Area | Grid | Source |
 | --- | --- | --- | --- |
-| Near | Corridor ±250 m around the road | 2 m | swissALTI3D 2 m |
-| Mid | The circuit's box + 1.5 km | 10 m | swissALTI3D 2 m, averaged |
-| Far | 15 km radius (mountains on the horizon) | 50 m | swissALTI3D overviews |
+| Near | Corridor ±250 m around the road | 2 m | swissALTI3D 2 m. **Deferred** (see below) |
+| Mid | The circuit's box + 1.5 km | 10 m | swissALTIRegio |
+| Far | 12 km radius (mountains on the horizon) | 40 m | swissALTIRegio's 40 m level |
+
+**As built in M1:**
+- A separate 2 m near ring isn't needed yet. The road profile comes from swissALTI3D at 1 m, and the terrain near the road is the 10 m grid blended into the road surface over 4–24 m. golden-hour-ride does the same on its lidar course, and from the road it looks right.
+- The near ring can come back with M7's level of detail if close-up hillsides look too smooth.
+- The lake is found in the terrain model itself: lake surfaces are flat at one height, the most common value in the mid grid (724.1 m for Lake Ägeri). A flood fill from the loop's centre marks the lake cells.
+- The far ring has a hole under the mid grid, and is lowered 4 m where they overlap.
 
 - Heights as 16-bit integers with a scale and offset, in binary files.
 - Each ring is cut into chunks (e.g. 256 m near, 1 km mid, one far mesh). Edge skirts hide the cracks where rings of different resolution meet.
@@ -215,6 +236,25 @@ Command: `npm run circuit -- aegerisee`. Each stage writes its output and its ow
 - **Level of detail:** full meshes near the camera, simple crossed billboards in the middle distance. Far away, forest is only the ground colour plus the canopy relief.
 - **Grass tufts and hedges** along the verge: golden-hour-ride's "only the near chunks" approach.
 
+### 6.6b Everything next to the road (asked for on 2026-12-02)
+
+So the road looks like a real Swiss road and not a ribbon through a lawn. Placed from OSM where it is mapped, and otherwise generated along the road with simple rules:
+
+| Item | Source | How |
+| --- | --- | --- |
+| Fences, hedges, walls, garden walls, guard rails | OSM `barrier=*` (fence, hedge, wall, retaining_wall, guard_rail) | Instanced segments along the mapped lines; guard rails also generated on the valley side of steep drops |
+| Street lamps | OSM `highway=street_lamp`; in villages every ~35 m if unmapped | Instanced poles with a lamp head |
+| Bus stops | OSM `highway=bus_stop` / `public_transport=platform` | Yellow sign pole; a shelter where `shelter=yes` |
+| Signs | OSM `traffic_sign`, place names (`place=*`) | Village entry/exit signs (white on blue for villages), speed limits, yellow bike-route signs |
+| Crossings | OSM `highway=crossing` | Yellow zebra stripes painted on the road texture |
+| Driveways and side roads | OSM ways joining the route | Short road stubs so junctions look like junctions |
+| Benches, fountains, waste bins | OSM `amenity=bench`, `drinking_water`, `waste_basket` | Small instanced models (Swiss village fountains are a nice touch) |
+| Mailboxes, field barns, stacked wood, hay bales | Generated near farm buildings and fields | Scattered sparsely, only within ~150 m of the road |
+| Kerbs and pavements in villages | Road class + built-up land cover | Kerb strip and a pavement ribbon instead of the gravel shoulder |
+| Delineator posts | Already in M0 | Only outside villages |
+
+All of it is instanced, hidden beyond ~250 m, and placed only within ~150 m of the road, so it costs few draw calls.
+
 ### 6.7 Water
 
 - The lake as a flat plane at its level, cut to the OSM outline.
@@ -243,7 +283,7 @@ A placement step writes `boards.json`. Each entry has:
 
 ### 6.9 The circuit pack
 
-`spikes/web/circuits/aegerisee/` (or `app/public/...` once the real app exists):
+`spikes/web/public/circuits/aegerisee/` (or `app/public/...` once the real app exists):
 
 | File | Contents | Budget |
 | --- | --- | --- |
@@ -383,9 +423,9 @@ Each milestone ends with something to look at in the viewer, and a short note in
 | # | Milestone | Content | Done when | Size |
 | --- | --- | --- | --- | --- |
 | M0 ✓ | Viewer skeleton (done 2026-12-02, see results §6) | Three.js in the build; `viewer.html` with sky, fog, a flat ground and a road ribbon along today's "Rolling hills" formula route; one rider from primitives; chase camera; autoplay and scrub; statistics panel | The viewer runs on Pages at 60 fps on this PC | 1 session |
-| M1 | Circuit data | Pipeline stages 6.1–6.3: route, road heights, terrain rings (grey) for the Ägerisee loop; confirm range reads, sizes, licence wording | The real loop rides in the viewer on grey terrain; the profile matches swisstopo (climbing within 5 %); the loop closes; pack under budget | 2–3 sessions |
+| M1 ✓ | Circuit data (done 2026-12-02 except the circuit choice, see §3 and results §7) | Pipeline stages 6.1–6.3: route, road heights, terrain rings (grey) for the Ägerisee loop; confirm range reads, sizes, licence wording | The real loop rides in the viewer on grey terrain; the profile matches swisstopo (climbing within 5 %); the loop closes; pack under budget | 2–3 sessions |
 | M2 | Ground and light | Land cover, ground shader (textures + aerial tint), baked light, sky presets, shadows around the rider | Screenshots at the fixed points look right to you: fields, forest edges and lake shore where they belong | 2 sessions |
-| M3 | Buildings, trees, water | 6.5–6.7 with level of detail | The villages and forest are recognisable from the road; medium preset still at 60 fps | 2–3 sessions |
+| M3 | Buildings, trees, water, roadside | 6.5–6.7 and 6.6b (everything next to the road) with level of detail | The villages and forest are recognisable from the road; medium preset still at 60 fps | 2–3 sessions |
 | M4 | Riders and cameras | Animated riders (cadence, speed, lean), jersey colours, names, lanes, bots; all camera modes | A group of 10 bots looks like a group; all cameras work | 1–2 sessions |
 | M5 | CYCLOWATT branding | Board placement, atlas from `brand/`, start/finish arch, climb flags, distance boards | Boards on the whole loop, none in bends; frame rate unchanged with branding on or off | 1 session |
 | M6 | Into the ride | Route in the host's list with laps, pack loading in the lobby, 3D ride screen with overlay, fallback | A rideout with 3 tabs on the 3D circuit, start to results; a rider without WebGL rides in the plain view | 2 sessions |

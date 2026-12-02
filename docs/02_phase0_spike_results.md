@@ -249,3 +249,29 @@ Plan: [03_ride_graphics_plan.md](03_ride_graphics_plan.md), §8 and §10. Page: 
 - **Fixed during testing:**
   - The loading screen stayed on top, because CSS overrode the `hidden` attribute.
   - In first person, the camera sat inside the rider's own helmet. Your own rider is now hidden in that view, as in golden-hour-ride.
+
+## 7. Circuit data, milestone M1 (2026-12-02)
+
+Pipeline: `spikes/tools/circuit/build.mjs` (`npm run circuit -- aegerisee`), config `tools/circuit/aegerisee.json`. Output: `spikes/web/public/circuits/aegerisee/`. The viewer opens it by default.
+
+**Steps and numbers:**
+- **Route:** OSRM (routing.openstreetmap.de, bike profile) through 5 waypoints, each in the middle of its road so the router makes no detours. 15.86 km, closing gap 0.0 m, resampled every 4.999 m.
+- **Road heights:** swissALTI3D, the 1 m level of the 0.5 m files.
+  - 180 blocks of 128 × 128 m read with HTTP range requests, out of 30 tiles of 1 km.
+  - Flattest point across the road, then median and moving averages (golden-hour-ride's method).
+  - **Check:** against swisstopo's profile service (DTM2) along the same line, smoothed alike, climbing is 356 m against 357 m (−0.5 %). Against swissALTIRegio at the route points, the mean difference is 0.29 m.
+- **Terrain:** swissALTIRegio, a single cloud-optimised GeoTIFF for all of Switzerland.
+  - 804 × 706 at 10 m around the loop.
+  - 601 × 601 at 40 m out to 12 km for the horizon.
+- **Lake:** level 724.1 m and area 7.3 km², found from the flat water surface in the terrain model (Lake Ägeri's real area is 7.3 km²).
+- **Pack:** 1.91 MB in total (circuit.json 71 KB, mid.bin 1.1 MB, far.bin 0.7 MB, lake.bin 69 KB), against the 25 MB budget. A fresh build takes 15 s; from the cache, 4 s.
+- **Licence:** naming the source is the only condition, as "© swisstopo". Credits are shown in the viewer, and the pack's README carries the ODbL note for the OSM-derived route.
+
+**In the viewer** (1280 × 720, this PC):
+- The real valley loads in about 1 s. The shore road runs with the lake beside it, the hillsides are real, and hazy mountains sit on the horizon.
+- 60 fps, 112–120 draw calls, 1.46–1.62 M triangles depending on the view: around the 1.5 M budget, sometimes a little over. The far ring alone is ~0.7 M; level of detail in M7 brings this down.
+- The loop rides lap after lap.
+
+**Finding:** there is no road along the southwest shore of Lake Ägeri. The bike router's loop climbs a farm track over the hill to 1045 m (over 40 %).
+- The options measured with the same tools: A, the lake road there and back (13.5 km, 39 m); B, the Raten loop (34.6 km, 622 m). Details in [03 §3](03_ride_graphics_plan.md#3-the-circuit).
+- Until you decide, the viewer shows the current version, labelled as a preview.

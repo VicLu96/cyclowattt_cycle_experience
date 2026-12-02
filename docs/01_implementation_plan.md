@@ -432,6 +432,8 @@ The Phase 0 spikes settle these.
 | 2026-12-02 | The ride graphics will carry CycloWattt advertising along the road | Planned with the visuals (section 13.2). Own brand only; no ad network, no tracking |
 | 2026-12-02 | Ride graphics planned in detail ([03](03_ride_graphics_plan.md)): one circuit first (Ägerisee loop proposed), an offline pipeline from swisstopo + OSM to a static circuit pack, a demo viewer first, then the ride integration | Proposed: plain Three.js modules bundled by Vite for the world view, instead of react-three-fiber (§5.9), since the prototype is plain JavaScript and golden-hour-ride shows it's enough. Look still to confirm |
 | 2026-12-02 | First circuit: the Ägerisee loop (canton Zug) | Confirmed. Direction, start/finish point and the climb for the flags are settled in M1 |
+| 2026-12-02 | M1 data sources: swissALTI3D (1 m level) for the road profile only; swissALTIRegio (10 m, and its 40 m level) for the terrain and the horizon; the 2 m near ring deferred | Much lighter than reading swissALTI3D for the whole area: the pack is 1.9 MB and builds in 15 s. The profile matches swisstopo's profile service within 0.5 % |
+| 2026-12-02 | Open: which Ägerisee circuit. There is no road along the southwest shore | Options in [03 §3](03_ride_graphics_plan.md#3-the-circuit): A, the lake road there and back (13.5 km, flat); B, the Raten loop (34.6 km, 622 m) |
 
 ## 13. Backlog: planned for later
 

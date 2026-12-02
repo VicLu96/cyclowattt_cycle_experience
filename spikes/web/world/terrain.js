@@ -1,14 +1,18 @@
 // Terrain for the stand-in circuit: a height field around the road, built in 1 km chunks (only chunks near the
 // road exist; each is culled when out of view). The road blend is golden-hour-ride's idea (MIT, adapted): near the
 // road the ground sits just below the road surface, and it eases into the open landscape over ~50 m, so the road
-// never floats and never digs in. M1 replaces the invented landscape with swissALTI3D.
+// never floats and never digs in. With a circuit pack the landscape is real (swissALTIRegio, 10 m), plus a far
+// ring (40 m) and the lake.
 import * as THREE from 'three';
 import { fbm, smooth } from './noise.js';
 
 const COARSE = 100; // m, grid for the regional height and the rough distance to the road
 
-/** Height and distance fields around a path. */
-export function terrainField(path, margin) {
+/**
+ * Height and distance fields around a path. base(x, z): real ground height (a circuit pack); without it an
+ * invented landscape is made around the road (the M0 test routes).
+ */
+export function terrainField(path, margin, base = null) {
   const b = path.bbox;
   const x0 = b.minX - margin - COARSE;
   const z0 = b.minZ - margin - COARSE;
@@ -43,7 +47,7 @@ export function terrainField(path, margin) {
           best = d2;
           bestY = sy[k];
         }
-        if (d2 < 9 * S2) {
+        if (!base && d2 < 9 * S2) {
           const e = Math.exp(-d2 / S2);
           w += e;
           wy += e * sy[k];
@@ -66,11 +70,13 @@ export function terrainField(path, margin) {
     return (a * (1 - u) + c * u) * (1 - v) + (d * (1 - u) + e * u) * v;
   };
 
+  // Real ground keeps its shape closer to the road than the invented one (golden-hour-ride uses 6–34 m on lidar).
+  const [b0, b1, drop] = base ? [4, 24, 0.35] : [7, 55, 0.45];
+
   /** Ground height and distance to the road at (x, z). */
   function sample(x, z, out) {
-    const reg = bilinear(regional, x, z);
     let d = bilinear(dist, x, z);
-    let roadY = reg;
+    let roadY = null;
     if (d < 170) {
       const n = path.nearest(x, z);
       if (n) {
@@ -78,11 +84,19 @@ export function terrainField(path, margin) {
         roadY = n.y;
       }
     }
-    const hills = (fbm(x / 1500 + 11, z / 1500 + 3, 4) - 0.5) * 2; // broad hills, −1..1
-    const bumps = (fbm(x / 240 + 5, z / 240 + 9, 3) - 0.5) * 2; // small undulation
-    const far = reg + hills * 75 * smooth(120, 1400, d) + 24 * smooth(60, 900, d) + bumps * 4.5 * smooth(15, 160, d);
-    const near = roadY - 0.45;
-    out.h = near + (far - near) * smooth(7, 55, d);
+    let far;
+    if (base) far = base(x, z);
+    else {
+      const reg = bilinear(regional, x, z);
+      const hills = (fbm(x / 1500 + 11, z / 1500 + 3, 4) - 0.5) * 2; // broad hills, −1..1
+      const bumps = (fbm(x / 240 + 5, z / 240 + 9, 3) - 0.5) * 2; // small undulation
+      far = reg + hills * 75 * smooth(120, 1400, d) + 24 * smooth(60, 900, d) + bumps * 4.5 * smooth(15, 160, d);
+    }
+    if (roadY == null) out.h = far;
+    else {
+      const near = roadY - drop;
+      out.h = near + (far - near) * smooth(b0, b1, d);
+    }
     out.d = d;
     return out;
   }
@@ -92,14 +106,17 @@ export function terrainField(path, margin) {
 /**
  * Builds the terrain chunks around the path and adds them to the scene. Returns { group, heightAt(x, z), stats }.
  * cell: grid spacing (m); chunk: chunk size (m); margin: how far the land reaches from the road (m).
+ * With a circuit pack: base(x, z) gives the real ground, area { minX, maxX, minZ, maxZ } the land to cover,
+ * isWater(x, z) marks the lake bed (coloured as such), floorY the height of the far ground under everything.
  */
-export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 1500 } = {}) {
-  const field = terrainField(path, margin);
+export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 1500, base = null, area = null, isWater = null, floorY = null } = {}) {
+  const field = terrainField(path, area ? 200 : margin, base);
   const b = path.bbox;
-  const cx0 = Math.floor((b.minX - margin) / chunk);
-  const cx1 = Math.floor((b.maxX + margin) / chunk);
-  const cz0 = Math.floor((b.minZ - margin) / chunk);
-  const cz1 = Math.floor((b.maxZ + margin) / chunk);
+  const ext = area ?? { minX: b.minX - margin, maxX: b.maxX + margin, minZ: b.minZ - margin, maxZ: b.maxZ + margin };
+  const cx0 = Math.floor(ext.minX / chunk);
+  const cx1 = Math.floor((ext.maxX - 1) / chunk);
+  const cz0 = Math.floor(ext.minZ / chunk);
+  const cz1 = Math.floor((ext.maxZ - 1) / chunk);
   const per = Math.round(chunk / cell); // cells per chunk side
   const W = per + 3; // vertices incl. a one-cell border on each side, for seamless normals
   const group = new THREE.Group();
@@ -119,7 +136,7 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
     for (let cx = cx0; cx <= cx1; cx++) {
       const ox = cx * chunk;
       const oz = cz * chunk;
-      if (field.roughDist(ox + chunk / 2, oz + chunk / 2) > margin + chunk * 0.72) continue;
+      if (!area && field.roughDist(ox + chunk / 2, oz + chunk / 2) > margin + chunk * 0.72) continue;
       // Heights on the bordered grid.
       const H = new Float32Array(W * W);
       const D = new Float32Array(W * W);
@@ -161,6 +178,7 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
           col.multiplyScalar(cav);
           const d = D[gj * W + gi];
           if (d < 12) col.lerp(verge, 1 - smooth(5, 12, d));
+          if (isWater && isWater(x, z)) col.setRGB(0.32, 0.3, 0.22);
           clr.set([col.r, col.g, col.b], k * 3);
         }
       const idx = new Uint32Array(per * per * 6);
@@ -186,7 +204,7 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
 
   // Far ground under everything, so the edge of the land never shows against the sky (the fog hides the join).
   const far = new THREE.Mesh(new THREE.CircleGeometry(40000, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a6a2a, roughness: 1 }));
-  far.position.set((b.minX + b.maxX) / 2, minH - 40, (b.minZ + b.maxZ) / 2);
+  far.position.set((b.minX + b.maxX) / 2, floorY ?? minH - 40, (b.minZ + b.maxZ) / 2);
   group.add(far);
   scene.add(group);
   return {
@@ -194,4 +212,112 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
     heightAt: (x, z) => field.sample(x, z, s).h,
     stats: { chunks, vertices: verts },
   };
+}
+
+/**
+ * The far ring (plan 03, §6.3): one mesh from a coarse grid out to the horizon, with a hole where the detailed
+ * terrain is. Large flat areas (lakes in the terrain model) are coloured as water.
+ */
+export function buildFarTerrain(scene, grid, hole) {
+  const { nx, nz, x0, z0, cell, h } = grid;
+  const H = (i, j) => h[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
+  const pos = new Float32Array(nx * nz * 3);
+  const nrm = new Float32Array(nx * nz * 3);
+  const clr = new Float32Array(nx * nz * 3);
+  const grass = new THREE.Color(0x587a36);
+  const forest = new THREE.Color(0x34502a);
+  const rock = new THREE.Color(0x8b857a);
+  const snow = new THREE.Color(0xf2f4f7);
+  const water = new THREE.Color(0x3d6680);
+  const col = new THREE.Color();
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i;
+      const x = x0 + i * cell;
+      const z = z0 + j * cell;
+      const y = H(i, j);
+      const hl = H(i - 1, j);
+      const hr = H(i + 1, j);
+      const hu = H(i, j - 1);
+      const hd = H(i, j + 1);
+      pos.set([x, y, z], k * 3);
+      const nX = hl - hr;
+      const nZ = hu - hd;
+      const nY = 2 * cell;
+      const L = Math.hypot(nX, nY, nZ);
+      nrm.set([nX / L, nY / L, nZ / L], k * 3);
+      const flat = Math.max(Math.abs(hl - y), Math.abs(hr - y), Math.abs(hu - y), Math.abs(hd - y)) < 0.05;
+      if (flat) col.copy(water);
+      else {
+        col.copy(grass).lerp(forest, smooth(0.45, 0.65, fbm(x / 900 + 2, z / 900 + 5, 3)));
+        col.lerp(rock, smooth(0.82, 0.62, nY / L));
+        col.lerp(snow, smooth(1900, 2300, y));
+      }
+      clr.set([col.r, col.g, col.b], k * 3);
+    }
+  const inHole = (i, j) => {
+    const x = x0 + i * cell;
+    const z = z0 + j * cell;
+    return x > hole.minX + cell && x < hole.maxX - cell && z > hole.minZ + cell && z < hole.maxZ - cell;
+  };
+  const idx = [];
+  for (let j = 0; j < nz - 1; j++)
+    for (let i = 0; i < nx - 1; i++) {
+      if (inHole(i, j) && inHole(i + 1, j) && inHole(i, j + 1) && inHole(i + 1, j + 1)) continue;
+      const a = j * nx + i;
+      const c = a + nx;
+      idx.push(a, c, a + 1, c, c + 1, a + 1);
+    }
+  // Lower the ring a little where it runs under the detailed terrain, so the detailed one always wins.
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const x = x0 + i * cell;
+      const z = z0 + j * cell;
+      if (x > hole.minX - cell && x < hole.maxX + cell && z > hole.minZ - cell && z < hole.maxZ + cell) pos[(j * nx + i) * 3 + 1] -= 4;
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(clr, 3));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  scene.add(mesh);
+  return { mesh, triangles: idx.length / 3 };
+}
+
+/** The lake: flat water at its level over the lake cells of the detailed grid (merged into row runs). */
+export function buildWater(scene, grid, lake) {
+  const { nx, nz, x0, z0, cell } = grid;
+  const pos = [];
+  const idx = [];
+  const y = lake.level;
+  const half = cell / 2 + 0.6; // a little overlap onto the shore, so no gap shows at the waterline
+  for (let j = 0; j < nz; j++) {
+    let i = 0;
+    while (i < nx) {
+      if (!lake.isLake(i, j)) {
+        i++;
+        continue;
+      }
+      const start = i;
+      while (i < nx && lake.isLake(i, j)) i++;
+      const xa = x0 + start * cell - half;
+      const xb = x0 + (i - 1) * cell + half;
+      const za = z0 + j * cell - half;
+      const zb = z0 + j * cell + half;
+      const k = pos.length / 3;
+      pos.push(xa, y, za, xb, y, za, xa, y, zb, xb, y, zb);
+      idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2c5b74, roughness: 0.07, metalness: 0.05, envMapIntensity: 1.3 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return { mesh, quads: idx.length / 6 };
 }

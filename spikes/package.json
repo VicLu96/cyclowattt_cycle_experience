@@ -12,7 +12,9 @@
     "hidden-host": "node hidden-host/run.mjs",
     "make-fit": "node strava-fit/make-fit.mjs",
     "check-fit": "node strava-fit/check-fit.mjs",
-    "test:ride": "node tests/ride-core.test.mjs"
+    "test:ride": "node tests/ride-core.test.mjs",
+    "circuit": "node tools/circuit/build.mjs",
+    "circuit:check": "node tools/circuit/check-profile.mjs"
   },
   "dependencies": {
     "nostr-tools": "2.26.1",
@@ -23,6 +25,7 @@
     "@markw65/fit-file-writer": "0.2.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "fit-file-parser": "^6.2.10",
+    "geotiff": "^3.0.5",
     "vite": "8.4.1"
   }
 }
