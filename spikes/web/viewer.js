@@ -7,7 +7,8 @@ import { syntheticCircuit } from './world/synthetic.js';
 import { buildTerrain, buildFarTerrain, buildWater } from './world/terrain.js';
 import { loadCircuitPack } from './world/pack.js';
 import { buildRoad } from './world/road.js';
-import { buildBranding } from './world/branding.js';
+import { buildBranding, loadLogo, jerseyTexture } from './world/branding.js';
+import { groundMaterial } from './world/ground.js';
 import { createRider } from './world/rider.js';
 import { createCameras, CAMERA_MODES } from './world/cameras.js';
 import { makePose } from './world/path.js';
@@ -92,6 +93,7 @@ let terrainMs;
 let extraTris = '';
 let ring = null;
 let lake = null;
+let landAt = null;
 if (packDef) {
   const pack = await loadCircuitPack(packDef.pack, async (t) => {
     status(t);
@@ -105,8 +107,14 @@ if (packDef) {
   const area = { minX: mid.minX, maxX: mid.maxX, minZ: mid.minZ, maxZ: mid.maxZ };
   // Under the lake the ground is lowered, so the water surface sits cleanly on top.
   const base = lake ? (x, z) => (lake.at(x, z) ? lake.level - 2.5 : mid.at(x, z)) : mid.at;
-  terrain = buildTerrain(world.scene, pack.path, { base, area, isWater: lake?.at, floorY: far.min - 60 });
-  ring = buildFarTerrain(world.scene, far, area);
+  // Ground colour from the aerial photos where the pack has them (M2); otherwise the plain colours of M1.
+  const aniso = world.renderer.capabilities.getMaxAnisotropy();
+  if (pack.ground) for (const g of [pack.ground.mid, pack.ground.far]) g.texture.anisotropy = aniso;
+  const midMat = pack.ground ? groundMaterial({ photo: pack.ground.mid, land: pack.land, verge: true }) : null;
+  const farMat = pack.ground ? groundMaterial({ photo: pack.ground.far }) : null;
+  landAt = pack.land?.at ?? null;
+  terrain = buildTerrain(world.scene, pack.path, { base, area, isWater: lake?.at, floorY: far.min - 60, material: midMat });
+  ring = buildFarTerrain(world.scene, far, area, { material: farMat });
   const water = lake ? buildWater(world.scene, mid, lake) : null;
   terrainMs = performance.now() - tTerrain;
   world.scene.fog.density = 0.00011; // real mountains on the horizon: much thinner haze than the test routes
@@ -126,10 +134,11 @@ const path = circuit.path;
 buildRoad(world.scene, path, { maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
 status('Putting up the CYCLOWATT boards…');
 await frame();
-const brand = await buildBranding(world.scene, { path, route: circuit.route, heightAt: terrain.heightAt, lake, maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
-const rider = createRider({ jersey: 0xff6a00 });
+const brand = await buildBranding(world.scene, { path, route: circuit.route, heightAt: terrain.heightAt, lake, landAt, maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
+const rider = createRider({ jerseyMap: jerseyTexture(await loadLogo(), world.renderer.capabilities.getMaxAnisotropy()) }); // the CYCLOWATT jersey
 world.scene.add(rider.object);
 const cams = createCameras(world.camera, $('c'), path, terrain.heightAt);
+window.cwViewer = { world, terrain, ring, path }; // for inspection in the console
 cams.set(state.cam);
 const buildMs = performance.now() - t0;
 $('about').textContent = `${circuit.name}: ${(path.length / 1000).toFixed(1)} km, ${circuit.route.gain} m climbing.${circuit.about ? ` ${circuit.about}` : ''}`;

@@ -221,6 +221,21 @@ Command: `npm run circuit -- aegerisee`. Each stage writes its output and its ow
   - **Further away:** blends to the aerial colour.
   - **Far ring:** aerial colour only, plus fog.
 
+**As built in M2 (2026-12-02):**
+- **Colour:** SWISSIMAGE at 2.55 m/px around the loop (4096 px) and 13.7 m/px to the horizon (2048 px), both as JPEG in the pack.
+  - **One flight year per circuit** (`imageYear`, 2019 here). Each tile has several flights, and the newest (2025) was a spring flight: yellow-grey meadows. 2019 is 81–85 % green along the loop.
+  - The photos are stored in YCbCr; the pipeline must use geotiff's `readRGB`, not the raw values.
+- **Land cover:** from OSM, painted onto the 10 m grid. On the Raten loop: forest 46.6 km², meadow 46.0, lake 7.0, wetland 4.4 (Rothenthurm moor), built-up 3.0.
+  - It drives close-up detail (field rows, forest clumps) and keeps the CYCLOWATT boards out of villages.
+- **Shader (`world/ground.js`, a Lambert material):**
+  - photo colour, with a little more saturation only where the photo is green, and a neutral white balance elsewhere
+  - fine detail noise within ~400 m
+  - a blurred photo colour on steep faces, where the vertical photo would stretch into streaks
+  - a grass verge within ~5–13 m of the road, so the photo's own road doesn't show twice
+  - no sky reflection on the ground: it made grazing slopes look lilac
+- **Deferred:** baked ridge shadows (the photo already carries the real light and shade), and textures for individual land-cover classes. Close up, a photo at 2.5 m/px stays soft; M3's 3D objects (trees, houses, rails) add the near detail.
+- **Seen from the road:** railway ballast, parking areas and similar show as grey patches beside the road until M3 places the real objects there.
+
 ### 6.5 Buildings
 
 - **Source:** OSM footprints within 400 m of the road. Golden-hour-ride's filter: skip anything overlapping the road, skip very large or tiny shapes.
@@ -251,6 +266,7 @@ So the road looks like a real Swiss road and not a ribbon through a lawn. Placed
 | Signs | OSM `traffic_sign`, place names (`place=*`) | Village entry/exit signs (white on blue for villages), speed limits, yellow bike-route signs |
 | Crossings | OSM `highway=crossing` | Yellow zebra stripes painted on the road texture |
 | Driveways and side roads | OSM ways joining the route | Short road stubs so junctions look like junctions |
+| Railway (found in M2: the line beside the road near Rothenthurm and Biberbrugg) | OSM `railway=rail` | Ballast strip, sleepers and two rails; overhead-line masts every ~50 m |
 | Benches, fountains, waste bins | OSM `amenity=bench`, `drinking_water`, `waste_basket` | Small instanced models (Swiss village fountains are a nice touch) |
 | Mailboxes, field barns, stacked wood, hay bales | Generated near farm buildings and fields | Scattered sparsely, only within ~150 m of the road |
 | Kerbs and pavements in villages | Road class + built-up land cover | Kerb strip and a pavement ribbon instead of the gravel shoulder |
@@ -338,7 +354,7 @@ Plain **Three.js** (MIT) from npm, bundled by Vite. No CDN, no React.
   - pedals and legs turn with each rider's cadence (sent in the state message already)
   - a slight sway when out of the saddle at high power
   - riders lean in bends
-- **Jersey colour:** one per rider. The same colour appears in the rider table and on the profile dots, so you can match people across the screen.
+- **Jersey:** all riders wear the CYCLOWATT jersey (black, wordmark across the back and small on the chest, `jerseyTexture` in `world/branding.js`, asked for on 2026-12-02); later each rider gets their own accent colour, so they can still be told apart. The same colour appears in the rider table and on the profile dots, so you can match people across the screen.
 - **Names:** a small label above each rider, hidden beyond 60 m.
 - **Lanes:** the physics is 1D, so riders get a fixed lateral slot from their join order, spread over the right half of the road. Lane steering for drafting comes later (plan §5.3).
 - **Later:** a glTF model with a proper pedalling animation.
@@ -427,7 +443,7 @@ Each milestone ends with something to look at in the viewer, and a short note in
 | --- | --- | --- | --- | --- |
 | M0 ✓ | Viewer skeleton (done 2026-12-02, see results §6) | Three.js in the build; `viewer.html` with sky, fog, a flat ground and a road ribbon along today's "Rolling hills" formula route; one rider from primitives; chase camera; autoplay and scrub; statistics panel | The viewer runs on Pages at 60 fps on this PC | 1 session |
 | M1 ✓ | Circuit data (done 2026-12-02 except the circuit choice, see §3 and results §7) | Pipeline stages 6.1–6.3: route, road heights, terrain rings (grey) for the Ägerisee loop; confirm range reads, sizes, licence wording | The real loop rides in the viewer on grey terrain; the profile matches swisstopo (climbing within 5 %); the loop closes; pack under budget | 2–3 sessions |
-| M2 | Ground and light | Land cover, ground shader (textures + aerial tint), baked light, sky presets, shadows around the rider | Screenshots at the fixed points look right to you: fields, forest edges and lake shore where they belong | 2 sessions |
+| M2 ✓ (first version, for your review) | Ground and light (done 2026-12-02, results §9) | Land cover, ground shader (textures + aerial tint), baked light, sky presets, shadows around the rider | Screenshots at the fixed points look right to you: fields, forest edges and lake shore where they belong | 2 sessions |
 | M3 | Buildings, trees, water, roadside | 6.5–6.7 and 6.6b (everything next to the road) with level of detail | The villages and forest are recognisable from the road; medium preset still at 60 fps | 2–3 sessions |
 | M4 | Riders and cameras | Animated riders (cadence, speed, lean), jersey colours, names, lanes, bots; all camera modes | A group of 10 bots looks like a group; all cameras work | 1–2 sessions |
 | M5 (first prototype ✓) | CYCLOWATT branding (prototype 2026-12-02: arches, boards, distance boards; see results §8) | Board placement, atlas from `brand/`, start/finish arch, climb flags, distance boards | Boards on the whole loop, none in bends; frame rate unchanged with branding on or off | 1 session |

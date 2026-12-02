@@ -15,21 +15,23 @@ function placeStick(mesh, a, b) {
   mesh.quaternion.setFromUnitVectors(UP, tmp.divideScalar(len || 1));
 }
 
-export function createRider({ jersey = 0xff6a00 } = {}) {
+/** jersey: colour; jerseyMap: a jersey texture for the torso (e.g. the CYCLOWATT jersey), sleeves then black. */
+export function createRider({ jersey = 0xff6a00, jerseyMap = null } = {}) {
   const root = new THREE.Group(); // position + heading on the road
   const lean = new THREE.Group(); // leans into bends
   root.add(lean);
   const mat = (color, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness });
   const frameMat = mat(0x1d1f24, 0.45);
   const tyreMat = mat(0x111111, 0.85);
-  const jerseyMat = mat(jersey, 0.75);
+  const jerseyMat = jerseyMap ? new THREE.MeshStandardMaterial({ map: jerseyMap, roughness: 0.7 }) : mat(jersey, 0.75);
+  const sleeveMat = jerseyMap ? mat(0x0c0c0e, 0.75) : jerseyMat;
   const shortsMat = mat(0x16161a, 0.8);
   const skinMat = mat(0xc99a7a, 0.8);
   const helmetMat = mat(0xf4f4f0, 0.4);
   const cyl = (r, m, seg = 8) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, seg), m);
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const stick = (a, b, r, m) => {
-    const s = cyl(r, m);
+  const stick = (a, b, r, m, seg = 8) => {
+    const s = cyl(r, m, seg);
     placeStick(s, a, b);
     lean.add(s);
     return s;
@@ -80,7 +82,7 @@ export function createRider({ jersey = 0xff6a00 } = {}) {
   // Rider: torso bent over the bars, head, helmet, arms.
   const hip = V(0, 0.98, -0.23);
   const shoulder = V(0, 1.33, 0.25);
-  stick(hip, shoulder, 0.135, jerseyMat).scale.x = 1.15;
+  stick(hip, shoulder, 0.135, jerseyMat, 24).scale.x = 1.15;
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), skinMat);
   headMesh.position.set(0, 1.45, 0.38);
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), helmetMat);
@@ -91,7 +93,7 @@ export function createRider({ jersey = 0xff6a00 } = {}) {
     const sh = V(sx * 0.17, 1.3, 0.24);
     const elbow = V(sx * 0.2, 1.12, 0.36);
     const hand = V(sx * 0.2, 0.95, 0.46);
-    stick(sh, elbow, 0.045, jerseyMat);
+    stick(sh, elbow, 0.045, sleeveMat);
     stick(elbow, hand, 0.035, skinMat);
   }
 

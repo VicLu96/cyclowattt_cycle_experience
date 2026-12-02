@@ -3,7 +3,8 @@
 //   - an inflatable arch over the road at the start/finish, with a chequered finish line
 //   - an arch at the top of the biggest climb ("RATEN PASS" on the Raten loop)
 //   - black roadside boards with the white wordmark, every ~350 m, alternating sides, never in bends, on steep
-//     embankments or in the lake, and parallel to the road like race fences
+//     embankments, in the lake or in villages, and parallel to the road like race fences
+//   - the CYCLOWATT jersey for the riders (jerseyTexture)
 //   - "5 km to go" and "1 km to go" boards
 import * as THREE from 'three';
 import { makePose } from './path.js';
@@ -15,6 +16,34 @@ async function loadImage(url) {
   img.src = url;
   await img.decode();
   return img;
+}
+let logoPromise = null;
+/** The white CYCLOWATT wordmark (loaded once). */
+export const loadLogo = () => (logoPromise ??= loadImage(LOGO));
+
+/**
+ * The CYCLOWATT jersey, for the rider's torso (a cylinder: u runs around it from the chest, v from the waist up):
+ * black, with the wordmark large across the back and small on the chest, and thin white side stripes.
+ */
+export function jerseyTexture(logo, maxAniso = 8) {
+  return canvasTexture(
+    1024,
+    512,
+    (g, w, h) => {
+      g.fillStyle = '#0c0c0e';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#f2f2f2';
+      for (const x of [0.25, 0.75]) g.fillRect(x * w - 6, 0, 12, h); // side stripes
+      const draw = (cx, cy, width) => {
+        const lh = (width * logo.height) / logo.width;
+        g.drawImage(logo, cx - width / 2, cy - lh / 2, width, lh);
+      };
+      draw(0.5 * w, 0.45 * h, 0.34 * w); // back
+      draw(0, 0.38 * h, 0.16 * w); // chest, across the seam at u = 0 …
+      draw(w, 0.38 * h, 0.16 * w); // … and its other half
+    },
+    maxAniso,
+  );
 }
 
 function canvasTexture(w, h, draw, maxAniso) {
@@ -95,8 +124,8 @@ function makeArch(pose, roadHalf, bannerTex) {
  * Adds the branding to the scene. path: the road; route: its profile (for the climb); heightAt: ground height;
  * lake: optional, to keep boards out of the water. Returns counts for the statistics.
  */
-export async function buildBranding(scene, { path, route, heightAt, lake = null, roadHalf = 3, maxAniso = 8 }) {
-  const logo = await loadImage(LOGO);
+export async function buildBranding(scene, { path, route, heightAt, lake = null, landAt = null, roadHalf = 3, maxAniso = 8 }) {
+  const logo = await loadLogo();
   const group = new THREE.Group();
   const pose = makePose();
   const pa = makePose();
@@ -147,6 +176,7 @@ export async function buildBranding(scene, { path, route, heightAt, lake = null,
       const z = pose.p.z + pose.r.z * off;
       const ground = heightAt(x, z);
       if (Math.abs(ground - pose.p.y) > 2.2 || lake?.at(x, z)) continue;
+      if (landAt && landAt(x, z) === 3) continue; // not in villages (built-up land)
       spots.push({ x, z, y: ground, face: -side, r: pose.r.clone() });
       placed = true;
       break;

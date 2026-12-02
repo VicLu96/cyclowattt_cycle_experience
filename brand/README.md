@@ -9,4 +9,4 @@ Provided on 2026-12-02. They are used for the advertising along the road in the 
 
 Still wanted: an SVG version (stays sharp on a 10 m start arch seen up close) and the brand colours.
 
-Copies served to the web pages: `spikes/web/public/brand/`. First use: the arches and roadside boards in the 3D viewer (`spikes/web/world/branding.js`).
+Copies served to the web pages: `spikes/web/public/brand/`. Used in the 3D viewer (`spikes/web/world/branding.js`): the arches, the roadside and distance boards, and the riders' CYCLOWATT jersey.

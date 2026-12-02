@@ -12,6 +12,8 @@
     [8.590694, 47.138323]
   ],
   "waypointNotes": "[lon, lat]. Start/finish on Seestrasse in Unterägeri; then the middle of Hauptstrasse (Oberägeri), Hauptseestrasse, Naasstrasse (Morgarten) and the southwest shore road. Each sits in the middle of its road, so the router makes no detours.",
+  "imageYear": 2019,
+  "imageYearNote": "SWISSIMAGE has several flights per tile (2019, 2022, 2025 here). One year for the whole circuit avoids seams between seasons; 2019 is the greenest (summer) flight around the loop.",
   "midMargin": 1500,
   "farRadius": 12000
 }

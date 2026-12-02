@@ -138,8 +138,11 @@ function lodIndices(per) {
   return levels;
 }
 
-/** A chunk's geometry from its (per+1)² positions, normals and colours, with the skirt vertices appended. */
-function chunkGeometry(V, pos, nrm, clr) {
+/**
+ * A chunk's geometry from its (per+1)² positions, normals and colours, with the skirt vertices appended.
+ * road: optional distance to the road per vertex (for the ground shader's verge).
+ */
+function chunkGeometry(V, pos, nrm, clr, road = null) {
   const n = V * V;
   const P = new Float32Array((n + 4 * V) * 3);
   const N = new Float32Array((n + 4 * V) * 3);
@@ -161,6 +164,12 @@ function chunkGeometry(V, pos, nrm, clr) {
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  if (road) {
+    const R = new Float32Array(n + 4 * V);
+    R.set(road);
+    for (let e = 0; e < 4; e++) for (let t = 0; t < V; t++) R[n + e * V + t] = road[edgeVertex(V, e, t)];
+    geo.setAttribute('aRoad', new THREE.BufferAttribute(R, 1));
+  }
   geo.computeBoundingSphere();
   return geo;
 }
@@ -190,7 +199,7 @@ function lodUpdater(chunks, lods, near, far) {
  * isWater(x, z) marks the lake bed (coloured as such), floorY the height of the far ground under everything.
  * Detail: full grid within ~1.5 km of the camera, every 2nd vertex to ~3.5 km, every 4th beyond.
  */
-export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 1500, base = null, area = null, isWater = null, floorY = null } = {}) {
+export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 1500, base = null, area = null, isWater = null, floorY = null, material: groundMat = null } = {}) {
   const field = terrainField(path, area ? 200 : margin, base);
   const b = path.bbox;
   const ext = area ?? { minX: b.minX - margin, maxX: b.maxX + margin, minZ: b.minZ - margin, maxZ: b.maxZ + margin };
@@ -203,7 +212,8 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
   const V = per + 1;
   const lods = lodIndices(per);
   const group = new THREE.Group();
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
+  // With an aerial photo (groundMat), vertex colours only carry the relief shading; the photo gives the colour.
+  const material = groundMat ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
   const s = { h: 0, d: 0 };
   const grass1 = new THREE.Color(0x4f7a2a);
   const grass2 = new THREE.Color(0x7d9a3a);
@@ -231,6 +241,7 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
       const pos = new Float32Array(V * V * 3);
       const nrm = new Float32Array(V * V * 3);
       const clr = new Float32Array(V * V * 3);
+      const road = groundMat ? new Float32Array(V * V) : null;
       for (let j = 0; j < V; j++)
         for (let i = 0; i < V; i++) {
           const gi = i + 1;
@@ -255,13 +266,18 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
           col.lerp(dry, smooth(0.62, 0.78, fbm(x / 420 + 40, z / 420 + 7, 3)) * 0.6);
           col.lerp(rock, smooth(0.86, 0.7, ny / L));
           const cav = Math.max(0.78, Math.min(1.12, 1 - (hl + hr + hu + hd - 4 * h) * 0.03));
-          col.multiplyScalar(cav);
           const d = D[gj * W + gi];
+          if (groundMat) {
+            clr.set([cav, cav, cav], k * 3);
+            road[k] = d;
+            continue;
+          }
+          col.multiplyScalar(cav);
           if (d < 12) col.lerp(verge, 1 - smooth(5, 12, d));
           if (isWater && isWater(x, z)) col.setRGB(0.32, 0.3, 0.22);
           clr.set([col.r, col.g, col.b], k * 3);
         }
-      const geo = chunkGeometry(V, pos, nrm, clr);
+      const geo = chunkGeometry(V, pos, nrm, clr, road);
       geo.setIndex(lods[0].attr);
       const mesh = new THREE.Mesh(geo, material);
       mesh.receiveShadow = true;
@@ -287,13 +303,13 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
  * away). Chunks entirely under the detailed terrain are left out; the ring sinks 4 m where it meets the detailed
  * terrain and 30 m below it. Large flat areas (lakes in the terrain model) are coloured as water.
  */
-export function buildFarTerrain(scene, grid, hole) {
+export function buildFarTerrain(scene, grid, hole, { material: groundMat = null } = {}) {
   const { nx, nz, x0, z0, cell, h } = grid;
   const per = 64;
   const V = per + 1;
   const lods = lodIndices(per);
   const H = (i, j) => h[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  const material = groundMat ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const grass = new THREE.Color(0x587a36);
   const forest = new THREE.Color(0x34502a);
   const rock = new THREE.Color(0x8b857a);
@@ -335,7 +351,10 @@ export function buildFarTerrain(scene, grid, hole) {
           const L = Math.hypot(nX, nY, nZ);
           nrm.set([nX / L, nY / L, nZ / L], k * 3);
           const flat = Math.max(Math.abs(hl - y), Math.abs(hr - y), Math.abs(hu - y), Math.abs(hd - y)) < 0.05;
-          if (flat) col.copy(water);
+          if (groundMat) {
+            const cav = Math.max(0.85, Math.min(1.1, 1 - (hl + hr + hu + hd - 4 * y) * 0.01));
+            col.setRGB(cav, cav, cav);
+          } else if (flat) col.copy(water);
           else {
             col.copy(grass).lerp(forest, smooth(0.45, 0.65, fbm(x / 900 + 2, z / 900 + 5, 3)));
             col.lerp(rock, smooth(0.82, 0.62, nY / L));

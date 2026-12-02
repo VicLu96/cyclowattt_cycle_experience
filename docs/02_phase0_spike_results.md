@@ -302,3 +302,38 @@ Pipeline: `spikes/tools/circuit/build.mjs` (`npm run circuit -- aegerisee`), con
 - **Cost:** about 15 draw calls in all.
 
 **Still open for the branding:** your brand colours and an SVG logo (sharper on the arches), which board spacing feels right, and whether boards should only stand outside villages (that needs land cover, M2).
+
+## 9. Ground look (milestone M2) and the CYCLOWATT jersey (2026-12-02)
+
+**Pipeline additions** (`tools/circuit/build.mjs`, stages 5 and 6):
+- **Land cover:** one Overpass query for the mid area (639 OSM areas on the Raten loop), filled onto the 10 m grid with the even-odd rule, so multipolygon holes stay open.
+  - Classes: meadow, forest, farmland, built-up, water, wetland, rock, orchard, park.
+- **Aerial colour:** SWISSIMAGE 2 m tiles (132) around the loop, and the 4 m level of 883 tiles out to 14 km, resampled into two JPEGs.
+  - **Year:** one flight year per circuit, 2019, after a check of each year's colours along the loop:
+
+    | Year | Green | Snow-like |
+    | --- | --- | --- |
+    | 2019 | 60–85 % | 0–2 % |
+    | 2022 | 45–69 % | up to 3 % |
+    | 2025 | 10–58 % | up to 3 % (spring flight, yellow-grey) |
+
+  - **Bug found and fixed:** the tiles are YCbCr JPEG, so the raw values gave pink and rainbow colours. geotiff's `readRGB` converts them.
+- **Raten pack:** 10.9 MB (ground-mid.jpg 5.2 MB, ground-far.jpg 1.6 MB, landcover 1 MB, heights 3 MB), under the 25 MB budget. A fresh build takes about 3 min, then about 40 s from the cache. The Ägerisee pack is 8.2 MB.
+
+**Viewer:**
+- **Looks right:**
+  - From above, the landscape is unmistakably the real one: forests, meadows, farmhouses, villages (Rothenthurm), side roads and the lake.
+  - From the road, meadows, forest edges, the lake shore and the moor are where they belong. M3's 3D objects (trees, houses, rails) add the near detail.
+- **Problems found and fixed:**
+  - Pale lilac slopes, from three causes:
+    - sky reflection on the ground at grazing angles
+    - extra saturation applied to bluish greys
+    - a real railway bank with grey ballast beside the road
+  - Streaks on steep faces, where the photo from above is stretched.
+- **Numbers:** 60 fps at 1280 × 720, 125–214 draw calls, 0.45–0.56 M triangles, built in about 1 s.
+
+**CYCLOWATT jersey:**
+- The rider's torso wears a black jersey with the white wordmark across the back (what the chase camera sees) and small on the chest, plus thin white side stripes. The sleeves are black.
+- The texture direction was checked, so the wordmark reads correctly from behind and from the front.
+
+**Boards and villages:** the roadside boards now skip built-up land, so 76 boards instead of 82.

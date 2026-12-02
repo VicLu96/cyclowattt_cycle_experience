@@ -3,6 +3,8 @@
 //   npm run circuit -- aegerisee
 //
 // Sources:
+//   land     OpenStreetMap land use (Overpass), painted onto the 10 m grid
+//   colour   SWISSIMAGE (swisstopo) aerial photos: 2 m around the loop, the 4 m level to the horizon
 //   route    OpenStreetMap, routed with OSRM (routing.openstreetmap.de, bike profile) through the config's waypoints
 //   road     swissALTI3D (swisstopo), the 1 m level of the 0.5 m files, read only along the road
 //   terrain  swissALTIRegio (swisstopo), 10 m around the loop and 40 m out to the horizon
@@ -14,6 +16,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromUrl } from 'geotiff';
+import jpeg from 'jpeg-js';
 import { toLV95, toWGS84 } from './lv95.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -286,6 +289,7 @@ for (const v of mid.data) {
 }
 const [modeKey, modeCount] = [...hist.entries()].sort((a, b) => b[1] - a[1])[0];
 let lake = null;
+let lakeMask = null;
 if (modeCount > 20000) {
   const level = modeKey / 10;
   // Flood fill from the cell nearest the loop's centre that sits at the lake level.
@@ -312,11 +316,234 @@ if (modeCount > 20000) {
   const bits = new Uint8Array(Math.ceil(mask.length / 8));
   for (let k = 0; k < mask.length; k++) if (mask[k]) bits[k >> 3] |= 1 << (k & 7);
   writeFileSync(join(OUT, 'lake.bin'), bits);
+  lakeMask = mask;
   lake = { level, cells, areaKm2: Number(((cells * 100) / 1e6).toFixed(2)), file: 'lake.bin' };
   log(`lake: level ${level} m, ${lake.areaKm2} km² (${cells} cells)`);
 }
 
-// ---- 5. write the pack -----------------------------------------------------------------------------
+// ---- 5. land cover from OpenStreetMap, painted onto the 10 m grid ---------------------------------
+// One Overpass query for the area (cached). Polygons are filled with the even-odd rule, so the holes of
+// multipolygons stay open; later classes paint over earlier ones.
+const LAND_CLASSES = ['meadow', 'forest', 'farmland', 'built', 'water', 'wetland', 'rock', 'orchard', 'park'];
+function classify(t) {
+  if (t.natural === 'water' || ['reservoir', 'basin'].includes(t.landuse)) return 4;
+  if (t.natural === 'bare_rock' || t.natural === 'scree') return 6;
+  if (t.natural === 'wetland') return 5;
+  if (t.landuse === 'forest' || t.natural === 'wood' || t.natural === 'scrub') return 1;
+  if (['residential', 'commercial', 'industrial', 'retail', 'construction', 'garages', 'railway', 'religious', 'education', 'military'].includes(t.landuse)) return 3;
+  if (t.leisure || t.landuse === 'cemetery' || t.landuse === 'recreation_ground' || t.landuse === 'village_green') return 8;
+  if (['orchard', 'vineyard', 'allotments', 'plant_nursery'].includes(t.landuse)) return 7;
+  if (t.landuse === 'farmland') return 2;
+  if (['meadow', 'grass', 'farmyard'].includes(t.landuse)) return t.landuse === 'farmyard' ? 3 : 0;
+  return null;
+}
+const PAINT_ORDER = [0, 2, 7, 8, 3, 1, 5, 6, 4]; // the more specific / more visible last
+
+const corners = [
+  [mid.x0, mid.z0],
+  [mid.x0 + (mid.nx - 1) * 10, mid.z0],
+  [mid.x0, mid.z0 + (mid.nz - 1) * 10],
+  [mid.x0 + (mid.nx - 1) * 10, mid.z0 + (mid.nz - 1) * 10],
+].map(([x, z]) => toWGS84(x + origin.E, origin.N - z));
+const S = Math.min(...corners.map((c) => c[0]));
+const Nn = Math.max(...corners.map((c) => c[0]));
+const Wl = Math.min(...corners.map((c) => c[1]));
+const El = Math.max(...corners.map((c) => c[1]));
+const bboxQ = `${S.toFixed(5)},${Wl.toFixed(5)},${Nn.toFixed(5)},${El.toFixed(5)}`;
+const overpassQuery = `[out:json][timeout:180];(
+way["landuse"](${bboxQ});relation["landuse"](${bboxQ});
+way["natural"~"^(wood|water|wetland|scrub|bare_rock|scree)$"](${bboxQ});relation["natural"~"^(wood|water|wetland|scrub|bare_rock|scree)$"](${bboxQ});
+way["leisure"~"^(park|pitch|golf_course|playground|sports_centre)$"](${bboxQ});
+);out geom;`;
+const osm = JSON.parse(
+  (
+    await cached('landcover-osm.json', async () => {
+      for (let attempt = 0; ; attempt++) {
+        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(overpassQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } });
+        if (res.ok) return new Uint8Array(await res.arrayBuffer());
+        if (attempt >= 3) throw new Error(`Overpass ${res.status}`);
+        await new Promise((r) => setTimeout(r, 15000 * (attempt + 1)));
+      }
+    })
+  ).toString('utf8'),
+);
+const toLocal = (p) => {
+  const [E, N] = toLV95(p.lat, p.lon);
+  return [E - origin.E, -(N - origin.N)];
+};
+// Joins open member ways of a multipolygon into closed rings.
+function rings(ways) {
+  const out = [];
+  const open = ways.map((w) => w.slice());
+  const same = (a, b) => Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
+  while (open.length) {
+    let ring = open.pop();
+    let grew = true;
+    while (!same(ring[0], ring[ring.length - 1]) && grew) {
+      grew = false;
+      for (let k = 0; k < open.length; k++) {
+        const w = open[k];
+        const end = ring[ring.length - 1];
+        if (same(end, w[0])) ring = ring.concat(w.slice(1));
+        else if (same(end, w[w.length - 1])) ring = ring.concat(w.slice(0, -1).reverse());
+        else continue;
+        open.splice(k, 1);
+        grew = true;
+        break;
+      }
+    }
+    if (ring.length >= 4) out.push(ring);
+  }
+  return out;
+}
+const land = new Uint8Array(mid.nx * mid.nz); // 0 = meadow
+const shapes = PAINT_ORDER.map(() => []);
+for (const e of osm.elements) {
+  const cls = classify(e.tags ?? {});
+  if (cls == null) continue;
+  let rs = [];
+  if (e.type === 'way' && e.geometry?.length >= 4) rs = [e.geometry.map(toLocal)];
+  else if (e.type === 'relation') rs = rings((e.members ?? []).filter((m) => m.type === 'way' && m.geometry?.length >= 2).map((m) => m.geometry.map(toLocal)));
+  if (rs.length) shapes[PAINT_ORDER.indexOf(cls)].push({ cls, rs });
+}
+function fill(rs, cls) {
+  let zmin = Infinity;
+  let zmax = -Infinity;
+  for (const r of rs)
+    for (const p of r) {
+      zmin = Math.min(zmin, p[1]);
+      zmax = Math.max(zmax, p[1]);
+    }
+  const j0 = Math.max(0, Math.ceil((zmin - mid.z0) / 10));
+  const j1 = Math.min(mid.nz - 1, Math.floor((zmax - mid.z0) / 10));
+  for (let j = j0; j <= j1; j++) {
+    const z = mid.z0 + j * 10;
+    const xs = [];
+    for (const r of rs)
+      for (let k = 0; k < r.length; k++) {
+        const a = r[k];
+        const b = r[(k + 1) % r.length];
+        if (a[1] <= z !== b[1] <= z) xs.push(a[0] + ((z - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+      }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const i0 = Math.max(0, Math.ceil((xs[k] - mid.x0) / 10));
+      const i1 = Math.min(mid.nx - 1, Math.floor((xs[k + 1] - mid.x0) / 10));
+      for (let i = i0; i <= i1; i++) land[j * mid.nx + i] = cls;
+    }
+  }
+}
+for (const group of shapes) for (const s of group) fill(s.rs, s.cls);
+if (lakeMask) for (let k = 0; k < land.length; k++) if (lakeMask[k]) land[k] = 4;
+writeFileSync(join(OUT, 'landcover.bin'), land);
+const landStats = Object.fromEntries(LAND_CLASSES.map((name, c) => [name, Number(((land.filter((v) => v === c).length * 100) / 1e6).toFixed(2))]));
+log(`land cover: ${osm.elements.length} OSM areas; km² ${JSON.stringify(landStats)} (${secs()})`);
+
+// ---- 6. aerial colour from SWISSIMAGE: 2 m around the loop, the 4 m level out to the horizon ---------
+async function imageTiles(minX, minZ, maxX, maxZ, name) {
+  const cs = [
+    [minX, minZ],
+    [maxX, minZ],
+    [minX, maxZ],
+    [maxX, maxZ],
+  ].map(([x, z]) => toWGS84(x + origin.E, origin.N - z));
+  const s = Math.min(...cs.map((c) => c[0]));
+  const n = Math.max(...cs.map((c) => c[0]));
+  const w = Math.min(...cs.map((c) => c[1]));
+  const e = Math.max(...cs.map((c) => c[1]));
+  const tiles = new Map();
+  let url = `${STAC}/collections/ch.swisstopo.swissimage-dop10/items?bbox=${w},${s},${e},${n}&limit=100`;
+  for (let page = 0; url; page++) {
+    const d = await getJson(url, `${name}-items-${page}.json`);
+    for (const f of d.features) {
+      const m = /_(\d{4})_(\d{4})-(\d{4})$/.exec(f.id);
+      const href = Object.values(f.assets).find((a) => a.href.endsWith('_2_2056.tif'))?.href;
+      if (!m || !href) continue;
+      const key = `${m[2]}-${m[3]}`;
+      const prev = tiles.get(key);
+      // The configured year wins (one season for the whole circuit); otherwise the newest flight.
+      const want = String(cfg.imageYear ?? '');
+      const better = !prev || (m[1] === want && prev.year !== want) || (prev.year !== want && prev.year < m[1]);
+      if (better) tiles.set(key, { year: m[1], href, ek: Number(m[2]), nk: Number(m[3]) });
+    }
+    url = d.links?.find((l) => l.rel === 'next')?.href;
+  }
+  return [...tiles.values()];
+}
+
+/** Renders the aerial photo over a local rectangle into an RGB image of w × h pixels. level 0 = 2 m, 1 = 4 m. */
+async function aerial(rect, w, h, level, name) {
+  const px = rect.w / w;
+  const rgb = new Uint8Array(w * h * 3);
+  const tiles = await imageTiles(rect.x0, rect.z0, rect.x0 + rect.w, rect.z0 + rect.h, name);
+  const size = level === 0 ? 500 : 250;
+  const res = 1000 / size;
+  let done = 0;
+  await pool(tiles, 8, async (t) => {
+    const buf = await cached(`${name}-${t.ek}-${t.nk}-${t.year}.rgb`, async () => {
+      const tiff = await fromUrl(t.href);
+      const img = await tiff.getImage(level);
+      return new Uint8Array(await img.readRGB({ interleave: true })); // readRGB converts the JPEG's YCbCr to RGB
+    });
+    // Output pixels whose centre falls in this 1 km tile, sampled bilinearly.
+    const e0 = t.ek * 1000 - origin.E;
+    const n1 = t.nk * 1000 + 1000;
+    const xa = Math.max(0, Math.floor((e0 - rect.x0) / px));
+    const xb = Math.min(w - 1, Math.ceil((e0 + 1000 - rect.x0) / px));
+    const zTop = -(n1 - origin.N); // local z of the tile's north edge
+    const ya = Math.max(0, Math.floor((zTop - rect.z0) / px));
+    const yb = Math.min(h - 1, Math.ceil((zTop + 1000 - rect.z0) / px));
+    for (let y = ya; y <= yb; y++) {
+      const z = rect.z0 + (y + 0.5) * px;
+      const fy = (z - zTop) / res - 0.5;
+      if (fy < -0.5 || fy > size - 0.5) continue;
+      for (let x = xa; x <= xb; x++) {
+        const xl = rect.x0 + (x + 0.5) * px;
+        const fx = (xl - e0) / res - 0.5;
+        if (fx < -0.5 || fx > size - 0.5) continue;
+        const ix = Math.max(0, Math.min(size - 2, Math.floor(fx)));
+        const iy = Math.max(0, Math.min(size - 2, Math.floor(fy)));
+        const u = Math.max(0, Math.min(1, fx - ix));
+        const v = Math.max(0, Math.min(1, fy - iy));
+        const o = (y * w + x) * 3;
+        for (let c = 0; c < 3; c++) {
+          const a = buf[(iy * size + ix) * 3 + c];
+          const b = buf[(iy * size + ix + 1) * 3 + c];
+          const cc = buf[((iy + 1) * size + ix) * 3 + c];
+          const d = buf[((iy + 1) * size + ix + 1) * 3 + c];
+          rgb[o + c] = Math.round((a * (1 - u) + b * u) * (1 - v) + (cc * (1 - u) + d * u) * v);
+        }
+      }
+    }
+    done++;
+  });
+  return { rgb, tiles: tiles.length, done };
+}
+function writeJpeg(file, rgb, w, h, quality) {
+  const rgba = new Uint8Array(w * h * 4);
+  for (let k = 0, q = 0; k < rgb.length; k += 3, q += 4) {
+    rgba[q] = rgb[k];
+    rgba[q + 1] = rgb[k + 1];
+    rgba[q + 2] = rgb[k + 2];
+    rgba[q + 3] = 255;
+  }
+  writeFileSync(join(OUT, file), jpeg.encode({ data: rgba, width: w, height: h }, quality).data);
+}
+const midRect = { x0: mid.x0 - 5, z0: mid.z0 - 5, w: mid.nx * 10, h: mid.nz * 10 };
+const MID_PX = Math.min(4096, Math.ceil(Math.max(midRect.w, midRect.h) / 2));
+const midW = Math.round((MID_PX * midRect.w) / Math.max(midRect.w, midRect.h));
+const midH = Math.round((MID_PX * midRect.h) / Math.max(midRect.w, midRect.h));
+const am = await aerial(midRect, midW, midH, 0, 'img2');
+writeJpeg('ground-mid.jpg', am.rgb, midW, midH, 82);
+log(`aerial mid: ${am.tiles} tiles → ${midW} × ${midH} px (${(midRect.w / midW).toFixed(2)} m/px) (${secs()})`);
+const farRect = { x0: far.x0 - 20, z0: far.z0 - 20, w: far.nx * 40, h: far.nz * 40 };
+const farW = 2048;
+const farH = Math.round((2048 * farRect.h) / farRect.w);
+const af = await aerial(farRect, farW, farH, 1, 'img4');
+writeJpeg('ground-far.jpg', af.rgb, farW, farH, 80);
+log(`aerial far: ${af.tiles} tiles → ${farW} × ${farH} px (${(farRect.w / farW).toFixed(1)} m/px) (${secs()})`);
+
+// ---- 7. write the pack -----------------------------------------------------------------------------
 function writeGrid(g, file) {
   let min = Infinity;
   let max = -Infinity;
@@ -336,7 +563,7 @@ const pack = {
   name: cfg.name,
   about: cfg.about,
   built: new Date().toISOString().slice(0, 10),
-  credits: 'Heights: swissALTI3D and swissALTIRegio © swisstopo. Route: © OpenStreetMap contributors (ODbL), routed with OSRM.',
+  credits: 'Heights and aerial photos: swissALTI3D, swissALTIRegio, SWISSIMAGE © swisstopo. Route and land use: © OpenStreetMap contributors (ODbL), routed with OSRM.',
   origin,
   closed: true,
   length: Number(L.toFixed(2)),
@@ -350,6 +577,11 @@ const pack = {
   mid: writeGrid(mid, 'mid.bin'),
   far: writeGrid(far, 'far.bin'),
   lake,
+  landcover: { file: 'landcover.bin', classes: LAND_CLASSES, areaKm2: landStats },
+  ground: {
+    mid: { file: 'ground-mid.jpg', x0: midRect.x0, z0: midRect.z0, w: midRect.w, h: midRect.h, px: [midW, midH] },
+    far: { file: 'ground-far.jpg', x0: farRect.x0, z0: farRect.z0, w: farRect.w, h: farRect.h, px: [farW, farH] },
+  },
 };
 writeFileSync(join(OUT, 'circuit.json'), JSON.stringify(pack));
 writeFileSync(
@@ -357,10 +589,12 @@ writeFileSync(
   `# ${cfg.name}: circuit pack\n\nBuilt ${pack.built} by \`tools/circuit/build.mjs\` from \`tools/circuit/${id}.json\`.\n\n` +
     `- \`circuit.json\`: the route (samples every ${STEP.toFixed(2)} m, local metres around LV95 E ${origin.E} / N ${origin.N}, x east, z south, y = height above sea level), grid descriptions, lake level\n` +
     `- \`mid.bin\`, \`far.bin\`: terrain heights as 16-bit values between each grid's min and max (10 m and 40 m)\n` +
-    `- \`lake.bin\`: one bit per mid-grid cell that is lake surface\n\n` +
+    `- \`lake.bin\`: one bit per mid-grid cell that is lake surface\n` +
+    `- \`landcover.bin\`: one land-use class per mid-grid cell (${LAND_CLASSES.join(', ')})\n` +
+    `- \`ground-mid.jpg\`, \`ground-far.jpg\`: aerial colour (SWISSIMAGE), north up\n\n` +
     `Sources and licences:\n\n` +
-    `- Heights: swissALTI3D and swissALTIRegio, © swisstopo (free geodata, source must be named).\n` +
-    `- Route: © OpenStreetMap contributors. The route geometry is derived from OpenStreetMap and is available under the Open Database Licence (ODbL) 1.0.\n`,
+    `- Heights and aerial photos: swissALTI3D, swissALTIRegio, SWISSIMAGE, © swisstopo (free geodata, source must be named).\n` +
+    `- Route and land use: © OpenStreetMap contributors. The route geometry and the land-cover grid are derived from OpenStreetMap and are available under the Open Database Licence (ODbL) 1.0.\n`,
 );
-const sizes = ['circuit.json', 'mid.bin', 'far.bin', 'lake.bin'].filter((f) => existsSync(join(OUT, f))).map((f) => [f, readFileSync(join(OUT, f)).length]);
+const sizes = ['circuit.json', 'mid.bin', 'far.bin', 'lake.bin', 'landcover.bin', 'ground-mid.jpg', 'ground-far.jpg'].filter((f) => existsSync(join(OUT, f))).map((f) => [f, readFileSync(join(OUT, f)).length]);
 log(`pack: ${sizes.map(([f, s]) => `${f} ${(s / 1024).toFixed(0)} KB`).join(', ')}; total ${(sizes.reduce((a, [, s]) => a + s, 0) / 1048576).toFixed(2)} MB (${secs()})`);

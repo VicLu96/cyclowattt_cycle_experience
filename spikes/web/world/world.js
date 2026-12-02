@@ -34,7 +34,8 @@ export function createWorld(canvas, { pixelRatio = Math.min(window.devicePixelRa
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.5;
-  const hemi = new THREE.HemisphereLight(0xa9b8ee, 0x5b4a30, 1.6);
+  // Sky light: blue-grey, not too saturated, so shaded slopes don't turn lilac.
+  const hemi = new THREE.HemisphereLight(0xbac4dc, 0x5b4a30, 1.6);
   scene.add(sun, sun.target, hemi);
   scene.fog = new THREE.FogExp2(0xc8b89a, 0.00055);
   const sunDir = new THREE.Vector3();

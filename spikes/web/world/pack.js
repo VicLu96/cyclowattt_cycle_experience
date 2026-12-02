@@ -98,6 +98,43 @@ export async function loadCircuitPack(base, onProgress = () => {}) {
     true,
   );
 
+  // Land cover (one class per 10 m cell) and the aerial colour images, if the pack has them.
+  let land = null;
+  if (meta.landcover) {
+    onProgress('Loading the land cover…');
+    const bytes = await fetchBin(base + meta.landcover.file);
+    const { nx, nz, x0, z0, cell } = meta.mid;
+    const texture = new THREE.DataTexture(bytes, nx, nz, THREE.RedFormat, THREE.UnsignedByteType);
+    texture.unpackAlignment = 1;
+    texture.magFilter = texture.minFilter = THREE.NearestFilter;
+    texture.needsUpdate = true;
+    land = {
+      classes: meta.landcover.classes,
+      texture,
+      x0: x0 - cell / 2,
+      z0: z0 - cell / 2,
+      w: nx * cell,
+      h: nz * cell,
+      /** Land class at (x, z): 0 meadow, 1 forest, 2 farmland, 3 built-up, 4 water, … */
+      at(x, z) {
+        const i = Math.round((x - x0) / cell);
+        const j = Math.round((z - z0) / cell);
+        return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : bytes[j * nx + i];
+      },
+    };
+  }
+  let ground = null;
+  if (meta.ground) {
+    onProgress('Loading the aerial photos…');
+    const load = (file) => new Promise((res, rej) => new THREE.TextureLoader().load(base + file, res, undefined, rej));
+    const [midTex, farTex] = await Promise.all([load(meta.ground.mid.file), load(meta.ground.far.file)]);
+    for (const t of [midTex, farTex]) {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    }
+    ground = { mid: { ...meta.ground.mid, texture: midTex }, far: { ...meta.ground.far, texture: farTex } };
+  }
+
   let lake = null;
   if (meta.lake) {
     const { nx, nz, x0, z0, cell } = meta.mid;
@@ -109,5 +146,5 @@ export async function loadCircuitPack(base, onProgress = () => {}) {
       at: (x, z) => isLake(Math.round((x - x0) / cell), Math.round((z - z0) / cell)),
     };
   }
-  return { meta, path, route: routeFromPath(path, meta), mid, far, lake };
+  return { meta, path, route: routeFromPath(path, meta), mid, far, lake, land, ground };
 }
