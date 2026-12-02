@@ -33,7 +33,7 @@ function parseContent(json) {
   try {
     const c = JSON.parse(json);
     if (c?.v !== 1 || !CODE_RE.test(c.code ?? '')) return null;
-    return { ...sanitizeInfo(c), code: c.code, status: c.status === 'cancelled' ? 'cancelled' : 'planned', riders: Number.isFinite(c.riders) ? c.riders : 0, id: str(c.id, 32) };
+    return { ...sanitizeInfo(c), code: c.code, status: c.status === 'cancelled' ? 'cancelled' : 'planned', riders: Number.isFinite(c.riders) ? c.riders : 0, phase: c.phase === 'riding' ? 'riding' : 'lobby', id: str(c.id, 32) };
   } catch {
     return null;
   }
@@ -110,10 +110,11 @@ export function cancelListing(pool, r) {
   return publishListing(pool, r);
 }
 
-/** Short-lived "the lobby is open" beacon, sent every 10 s by the host of a published rideout. */
-export function beaconEvent(r, riders) {
+/** Short-lived "the lobby is open" beacon, sent every 10 s by the host of a published rideout.
+ *  riders: everyone in it, host included; phase: 'lobby' or 'riding'. */
+export function beaconEvent(r, riders, phase = 'lobby') {
   return finalizeEvent(
-    { kind: LIVE_KIND, created_at: nowSec(), tags: [['x', LIVE_TOPIC]], content: JSON.stringify({ v: 1, id: r.id, code: r.code, riders, ...publicInfo(r) }) },
+    { kind: LIVE_KIND, created_at: nowSec(), tags: [['x', LIVE_TOPIC]], content: JSON.stringify({ v: 1, id: r.id, code: r.code, riders, phase, ...publicInfo(r) }) },
     rideoutKeys(r).sk,
   );
 }

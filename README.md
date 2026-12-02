@@ -5,9 +5,12 @@ A self-hosted group ride for indoor cycling, in the spirit of Zwift. One rider h
 **Open the app:** https://viclu96.github.io/cyclowattt_cycle_experience/. Use Chrome or Edge; nothing to install.
 
 - **Plan a rideout:** name, description, now or later. Publish it in the list or keep it private.
-- **Join:** pick a published rideout from the list, or use a friend's code or link.
+- **Join:** pick a published rideout from the list, or use a friend's code or link. Enter your name and press **Join rideout**.
+- **Connect your power source:** a Bluetooth smart trainer (FTMS, resistance follows the road) or power meter, or simulated power with a slider.
+- **Start:** the host sees who has joined and who is ready, picks a route and presses **Start the rideout**. Everyone gets a 5-second countdown.
+- **Ride:** your watts drive your speed (real cycling physics, drafting behind other riders). Live numbers, a route profile and a rider table; results for everyone when the host ends the rideout.
 
-Status (2026-12-02): Phase 0 prototype. Riders find a host, see its rideouts and connect directly. Trainer control, physics and the ride view come next.
+Status (2026-12-02): first playable prototype, with plain graphics on purpose. The whole flow was tested with simulated power in three tabs; a real Bluetooth trainer or power meter has not been tried yet. Next: a ride on a real trainer, a phone on mobile data, the FIT export, then the visuals.
 
 ## Documents
 
@@ -17,7 +20,7 @@ Status (2026-12-02): Phase 0 prototype. Riders find a host, see its rideouts and
 
 ## Code
 
-- [spikes/](spikes): Phase 0 experiments (network join page, hidden-host timing, relay survey, FIT export). See [spikes/README.md](spikes/README.md).
+- [spikes/](spikes): the prototype app (`web/`) and the Phase 0 experiments (hidden-host timing, relay survey, FIT export). See [spikes/README.md](spikes/README.md).
 - `.github/workflows/pages.yml`: builds `spikes/` and publishes it to GitHub Pages on every push to `main`.
 
 Run it locally:

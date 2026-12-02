@@ -127,6 +127,58 @@
       .row label { flex: 1 1 220px; }
       .row input { width: 100%; box-sizing: border-box; }
       footer { margin-top: 32px; }
+
+      /* steps */
+      .stepper { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0 0 18px; counter-reset: step; }
+      .stepper li { counter-increment: step; flex: 1 1 130px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 0.9rem; }
+      .stepper li::before { content: counter(step); flex: none; display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; border: 1.5px solid currentColor; font-weight: 700; font-size: 0.85em; }
+      .stepper li.current { color: CanvasText; font-weight: 600; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, Canvas); }
+      .stepper li.current::before { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .stepper li.done { color: var(--join); }
+      .stepper li.done::before { content: '✓'; }
+      #hostView { --accent: var(--host); }
+      #joinView, #rideView { --accent: var(--join); }
+      .step-card { border: 1px solid var(--line); border-left: 5px solid var(--accent, var(--line)); border-radius: 12px; padding: 14px 18px; margin: 0 0 16px; background: var(--card); }
+      .step-card > h2 { margin-bottom: 4px; }
+      .step-card > h2 .num { color: var(--accent); margin-right: 8px; }
+      .bigaction { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0 4px; }
+      .bigaction input { font-size: 1.05rem; width: 14em; }
+      button.primary.big { font-size: 1.1rem; padding: 11px 24px; }
+      button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+      button.small { padding: 4px 10px; font-size: 0.85rem; }
+      .callout.good { border-left-color: var(--join); background: color-mix(in srgb, var(--join) 10%, Canvas); }
+      .lobby-list { list-style: none; padding: 0; margin: 6px 0 4px; }
+      .lobby-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .lobby-list .who { font-weight: 600; min-width: 9em; }
+      .ok { color: var(--join); font-weight: 600; }
+      .wait { color: var(--warn); }
+      select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: Canvas; color: CanvasText; }
+
+      /* power source card */
+      #powerCard { --accent: var(--warn); }
+      #powerCard.ready { --accent: var(--join); }
+      #powerCard .choose { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; }
+      #powerCard .choose button.primary { background: var(--warn); }
+      .pw-live { font-size: 1.5rem; font-weight: 700; margin: 6px 0; }
+      .pw-live small { font-size: 0.9rem; font-weight: 400; color: var(--muted); }
+      .simctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+      .simctl input[type='range'] { flex: 1 1 220px; }
+      #powerCard.compact .intro { display: none; }
+      .weight input { width: 4.5em; }
+
+      /* ride */
+      .countdown { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; text-align: center; background: color-mix(in srgb, Canvas 82%, transparent); }
+      .countdown span { font: 800 9rem/1 system-ui, sans-serif; color: var(--join); }
+      .countdown small { font-size: 1.2rem; color: var(--muted); }
+      .hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 0 0 12px; }
+      .tile { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card); display: flex; flex-direction: column; }
+      .tile .lbl { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+      .tile .val { font: 700 1.7rem/1.15 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+      .tile .unit { font-size: 0.8rem; color: var(--muted); }
+      .tile.big .val { font-size: 2.3rem; }
+      #profile { display: block; width: 100%; height: 120px; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0 4px; }
+      tr.me td { font-weight: 700; background: color-mix(in srgb, var(--accent) 10%, Canvas); }
+      #board td, #resultRows td { font-variant-numeric: tabular-nums; }
       [hidden] { display: none !important; }
     </style>
   </head>
@@ -177,7 +229,7 @@
           </div>
           <div class="card join">
             <h2>Join with a code</h2>
-            <p>A friend is hosting and sent you a code? Type it here, or simply open their link.</p>
+            <p>A friend is hosting and sent you a code? Type it here, or simply open their link. You enter your name on the next screen.</p>
             <input id="joinCode" maxlength="6" placeholder="KX7Q9M" autocomplete="off" spellcheck="false" />
             <button id="join" class="primary">Join</button>
             <p id="joinHint" class="hint">Codes use letters and digits, without 0, O, 1 and I.</p>
@@ -191,7 +243,8 @@
             <ol>
               <li><b>Nothing to install.</b> Use Chrome or Edge, on a desktop or on Android. Safari and iPhone are not supported.</li>
               <li><b>Host:</b> plan a rideout (now or later), then open its lobby and keep that tab open for the whole ride. Send riders the link or the QR code, or let them find it in the list.</li>
-              <li><b>Riders:</b> click <b>Join</b> on a published rideout, open the host's link, or type the code. Riders can be anywhere: at home, at a friend's, on mobile data.</li>
+              <li><b>Riders:</b> click <b>Join</b> on a published rideout, open the host's link, or type the code. Then enter your name, press <b>Join rideout</b> and connect your power source. Riders can be anywhere: at home, at a friend's, on mobile data.</li>
+              <li><b>Start:</b> the host sees who has joined and whose power source is connected, then presses <b>Start the rideout</b>. Everyone gets a 5-second countdown and rides the same route.</li>
               <li>A rideout planned for later stays in the list while the host's browser is closed. Riders who join early wait in the lobby until the host opens it.</li>
               <li>If a rider on another network sees "Could not connect to the host", the host adds a free TURN relay under <i>Advanced</i> and the rider joins again.</li>
             </ol>
@@ -222,11 +275,19 @@ npm run dev:lan      → https://&lt;this PC's address&gt;:5443/   devices on th
 
       <!-- ============ HOST view ============ -->
       <section id="hostView" hidden>
+        <ol id="hostSteps" class="stepper">
+          <li data-step="open">Open the lobby</li>
+          <li data-step="invite">Invite riders</li>
+          <li data-step="power">Connect your power</li>
+          <li data-step="start">Start the rideout</li>
+          <li data-step="ride">Ride</li>
+        </ol>
+
         <div class="info">
           <h1 id="hostTitle">Rideout</h1>
           <p id="hostDesc" class="desc"></p>
           <p id="hostWhen" class="hint"></p>
-          <button id="editInfo" class="plain">Edit name and description</button>
+          <button id="editInfo" class="plain small">Edit name and description</button>
           <form id="editForm" hidden>
             <label class="field">Name <input id="eName" type="text" maxlength="60" /></label>
             <label class="field">Description <textarea id="eDesc" maxlength="500"></textarea></label>
@@ -236,60 +297,165 @@ npm run dev:lan      → https://&lt;this PC's address&gt;:5443/   devices on th
           </form>
         </div>
 
-        <div class="sharewrap">
-          <div class="share">
-            <span>Join code</span>
-            <span id="hostCode" class="bigcode">——————</span>
+        <div class="step-card">
+          <h2><span class="num">1–2</span>Open the lobby and invite riders</h2>
+          <ul class="checklist">
+            <li id="hs-relays" class="active"><span class="text">Connecting to meeting points…</span></li>
+            <li id="hs-announce" class="pending"><span class="text">Open the lobby so riders can find it</span></li>
+            <li id="hs-wait" class="pending"><span class="text">Wait for riders to join</span></li>
+          </ul>
+          <p class="hint">Send riders the code, the link or the QR code. They enter their name, press <b>Join rideout</b>, and appear under "Who's here" below.</p>
+          <div class="sharewrap">
+            <div class="share">
+              <span>Join code</span>
+              <span id="hostCode" class="bigcode">——————</span>
 
-            <span id="wifiLabel" hidden>Wi-Fi link</span>
-            <span id="wifiRow" class="linkrow" hidden><input id="wifiLink" readonly placeholder="checking this PC's address…" /><button id="copyWifi" data-copy="wifiLink">Copy</button></span>
-            <p id="wifiNote" class="note" hidden></p>
+              <span id="wifiLabel" hidden>Wi-Fi link</span>
+              <span id="wifiRow" class="linkrow" hidden><input id="wifiLink" readonly placeholder="checking this PC's address…" /><button id="copyWifi" data-copy="wifiLink">Copy</button></span>
+              <p id="wifiNote" class="note" hidden></p>
 
-            <span id="localLabel">Join link</span>
-            <span id="localRow" class="linkrow"><input id="hostLink" readonly /><button id="copyLink" data-copy="hostLink">Copy</button></span>
-            <p id="reachNote" class="note"></p>
+              <span id="localLabel">Join link</span>
+              <span id="localRow" class="linkrow"><input id="hostLink" readonly /><button id="copyLink" data-copy="hostLink">Copy</button></span>
+              <p id="reachNote" class="note"></p>
+            </div>
+            <figure id="qrBox" class="qr" hidden>
+              <canvas id="qr"></canvas>
+              <figcaption id="qrCaption">Scan with a phone to join</figcaption>
+            </figure>
           </div>
-          <figure id="qrBox" class="qr" hidden>
-            <canvas id="qr"></canvas>
-            <figcaption id="qrCaption">Scan with a phone to join</figcaption>
-          </figure>
         </div>
 
-        <h3>Status</h3>
-        <ul class="checklist">
-          <li id="hs-relays" class="active"><span class="text">Connecting to meeting points…</span></li>
-          <li id="hs-announce" class="pending"><span class="text">Open the lobby so riders can find it</span></li>
-          <li id="hs-wait" class="pending"><span class="text">Wait for riders to join</span></li>
-        </ul>
+        <div id="hostPowerSlot"></div>
 
-        <h3>Riders</h3>
-        <table>
-          <thead><tr><th>Rider</th><th>Status</th><th>Connection</th><th>Ping</th><th>Joined after</th></tr></thead>
-          <tbody id="riderRows"><tr><td colspan="5" class="hint">No riders yet. Send them the code or the link above.</td></tr></tbody>
-        </table>
+        <div class="step-card">
+          <h2><span class="num">4</span>Who's here, and start</h2>
+          <table>
+            <thead><tr><th>Rider</th><th>Power source</th><th>Ready?</th><th>Connection</th><th>Ping</th></tr></thead>
+            <tbody id="riderRows"></tbody>
+          </table>
+          <label class="field" style="margin-top: 14px">Route <select id="routeSel"></select></label>
+          <p id="routeAbout" class="hint"></p>
+          <div class="bigaction">
+            <button id="startBtn" class="primary host-btn big" disabled>Start the rideout</button>
+            <span id="startHint" class="hint"></span>
+          </div>
+        </div>
 
-        <p class="callout">You are the <b>host</b>. Keep this tab open: closing or reloading it disconnects every rider. Minimising the window is fine.</p>
+        <p class="callout">You are the <b>host</b>. Keep this tab open for the whole rideout: closing or reloading it disconnects every rider. Minimising the window is fine.</p>
       </section>
 
       <!-- ============ JOIN view ============ -->
       <section id="joinView" hidden>
+        <ol id="joinSteps" class="stepper">
+          <li data-step="name">Your name</li>
+          <li data-step="connect">Join</li>
+          <li data-step="power">Connect your power</li>
+          <li data-step="ready">Wait for the start</li>
+          <li data-step="ride">Ride</li>
+        </ol>
+
         <div class="info">
           <h1 id="joinTitle">Rideout</h1>
           <p id="joinDesc" class="desc"></p>
           <p id="joinWhen" class="hint"></p>
         </div>
-        <div class="name">
-          <label>Your name (shown to the host and the others): <input id="joinName" type="text" maxlength="24" placeholder="e.g. Alex" /></label>
+
+        <div id="jpName" class="step-card">
+          <h2><span class="num">1</span>Your name</h2>
+          <p class="hint">The host and the other riders see this name. Then press <b>Join rideout</b>.</p>
+          <form id="joinForm" class="bigaction">
+            <input id="joinName" type="text" maxlength="24" placeholder="e.g. Alex" autocomplete="nickname" />
+            <button id="joinBtn" type="submit" class="primary join-btn big">Join rideout</button>
+          </form>
+          <p id="jNameHint" class="hint"></p>
+          <p id="jHostState" class="hint">Checking whether the host is online…</p>
         </div>
-        <h3>Joining rideout <span id="joinCodeShown" class="mono"></span></h3>
-        <ul class="checklist">
-          <li id="js-relays" class="active"><span class="text">Connecting to meeting points…</span></li>
-          <li id="js-host" class="pending"><span class="text">Find the host for this code</span></li>
-          <li id="js-connect" class="pending"><span class="text">Connect directly to the host</span></li>
-          <li id="js-done" class="pending"><span class="text">Connected</span></li>
-        </ul>
-        <p id="joinProblem" class="callout error" hidden></p>
+
+        <div id="jpConnect" class="step-card" hidden>
+          <h2><span class="num">2</span>Joining rideout <span id="joinCodeShown" class="mono"></span></h2>
+          <ul class="checklist">
+            <li id="js-relays" class="active"><span class="text">Connecting to meeting points…</span></li>
+            <li id="js-host" class="pending"><span class="text">Find the host for this code</span></li>
+            <li id="js-connect" class="pending"><span class="text">Connect directly to the host</span></li>
+            <li id="js-done" class="pending"><span class="text">In the lobby</span></li>
+          </ul>
+          <p id="joinProblem" class="callout error" hidden></p>
+        </div>
+
+        <div id="jpLobby" hidden>
+          <p id="jConnLine" class="hint"></p>
+          <div id="joinPowerSlot"></div>
+          <div class="step-card">
+            <h2><span class="num">4</span>Wait for the start</h2>
+            <div id="jWait" class="callout"></div>
+            <h3>Who's here</h3>
+            <ul id="lobbyList" class="lobby-list"></ul>
+          </div>
+        </div>
+
         <p class="callout">You are a <b>rider</b> in someone else's rideout. If the host closes their tab, the rideout ends.</p>
+      </section>
+
+      <!-- ============ power source card (moved into the lobby, then into the ride) ============ -->
+      <div id="powerCard" class="step-card" hidden>
+        <h2><span class="num">3</span>Your power source</h2>
+        <p class="hint intro">Your watts decide your speed, just like outside. Connect a Bluetooth smart trainer or power meter, or use simulated power to try it out.</p>
+        <div id="pwChoose">
+          <div class="choose">
+            <button id="pwBle" class="primary">Connect smart trainer or power meter</button>
+            <button id="pwSim" class="plain">No device: use simulated power</button>
+          </div>
+          <p id="pwBleNote" class="hint">Bluetooth, in Chrome or Edge. Pedal once to wake the device, and close other apps that may be connected to it (Zwift, Wahoo, Garmin Connect…).</p>
+        </div>
+        <div id="pwStatus" hidden>
+          <div><b id="pwName"></b> <button id="pwChange" class="plain small">Change</button></div>
+          <div class="pw-live"><span id="pwWatts">0</span> W <small>· <span id="pwCad">–</span> rpm</small></div>
+          <div id="pwSimCtl" class="simctl" hidden>
+            <button class="plain small" data-dw="-25">−25 W</button>
+            <input id="pwSlider" type="range" min="0" max="600" step="5" aria-label="Simulated watts" />
+            <button class="plain small" data-dw="25">+25 W</button>
+          </div>
+          <p id="pwState" class="hint good"></p>
+          <p id="pwNote" class="hint bad" hidden></p>
+        </div>
+        <p id="pwMsg" class="hint"></p>
+        <label class="hint weight">Your weight: <input id="pwWeight" type="number" min="30" max="200" step="1" /> kg (sets your speed on climbs; stays in this browser)</label>
+      </div>
+
+      <!-- ============ RIDE view (host and riders) ============ -->
+      <section id="rideView" hidden>
+        <div id="countdown" class="countdown" hidden><span id="cdNum">5</span><small>Get ready to pedal</small></div>
+        <div id="rideLive">
+          <div class="hud">
+            <div class="tile big"><span class="lbl">Power</span><span id="hPower" class="val">0</span><span class="unit">W, 3 s average</span></div>
+            <div class="tile big"><span class="lbl">Speed</span><span id="hSpeed" class="val">0.0</span><span class="unit">km/h</span></div>
+            <div class="tile"><span class="lbl">Distance</span><span id="hDist" class="val">0.00</span><span id="hDistOf" class="unit">km</span></div>
+            <div class="tile"><span class="lbl">Time</span><span id="hTime" class="val">0:00</span><span class="unit">since the start</span></div>
+            <div class="tile"><span class="lbl">Grade</span><span id="hGrade" class="val">0.0</span><span class="unit">%</span></div>
+            <div class="tile"><span class="lbl">Cadence</span><span id="hCad" class="val">–</span><span class="unit">rpm</span></div>
+            <div class="tile"><span class="lbl">Draft</span><span id="hDraft" class="val">–</span><span class="unit">less air drag</span></div>
+            <div class="tile"><span class="lbl">Position</span><span id="hPos" class="val">–</span><span class="unit">in the rideout</span></div>
+          </div>
+          <p id="rideMsg" class="callout" hidden></p>
+          <canvas id="profile"></canvas>
+          <p id="rideRoute" class="hint"></p>
+          <h3>Riders</h3>
+          <table>
+            <thead><tr><th>#</th><th>Rider</th><th>Distance</th><th>Gap</th><th>Power</th><th>Speed</th><th></th></tr></thead>
+            <tbody id="board"></tbody>
+          </table>
+          <p class="hint">Ride close behind someone (within a few metres) to sit in their draft: you need fewer watts for the same speed.</p>
+          <div id="ridePowerSlot" style="margin-top: 16px"></div>
+        </div>
+        <div id="results" hidden>
+          <h1>Results</h1>
+          <p id="resultsNote" class="hint"></p>
+          <table>
+            <thead><tr><th>#</th><th>Rider</th><th>Time</th></tr></thead>
+            <tbody id="resultRows"></tbody>
+          </table>
+          <p style="margin-top: 18px"><button id="backHome" class="primary host-btn">Back to the start page</button></p>
+        </div>
       </section>
 
       <!-- ============ shared: advanced + technical ============ -->
@@ -326,7 +492,7 @@ npm run dev:lan      → https://&lt;this PC's address&gt;:5443/   devices on th
       </details>
 
       <footer class="hint">
-        Phase 0 prototype · <a href="https://github.com/VicLu96/cyclowattt_cycle_experience">source on GitHub</a> · developer test:
+        Prototype · <a href="https://github.com/VicLu96/cyclowattt_cycle_experience">source on GitHub</a> · developer test:
         <a href="./hidden-host.html">hidden-host timing</a>
       </footer>
     </main>

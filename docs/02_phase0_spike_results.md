@@ -10,6 +10,7 @@
 | 2. Network | Partly done; rideouts app built on it | Public Nostr relays work as meeting points: 32 of 36 relays passed our events, and a join on one PC took 2.7 s. The test from a phone on mobile data, with TURN, is still open | Default relay list; cap ICE gathering at about 1 s |
 | 3. Hidden host | Done, except the 6-minute run | Hidden or covered window: main-thread timers drop to 1 Hz. A dedicated Worker clock keeps 10 Hz | Every periodic loop (physics, rider state, host relay) runs on a Worker clock |
 | 4. Strava | Files ready | Two valid FIT files (with and without GPS) | Waiting for your upload |
+| 5. First ride | Works with simulated power | Name → join → power source → host starts → countdown → ride → results, tested with three tabs | Real trainer still to try |
 
 ## 2. Network: meeting points on public Nostr relays
 
@@ -190,3 +191,28 @@ npm run make-fit -- --gpx path\to\your-ride.gpx
 ```
 
 The start time defaults to yesterday 03:00 UTC, so it can't collide with a real activity.
+
+## 5. First ride (2026-12-02)
+
+The app now runs a whole rideout. Steps, each shown in a step bar at the top:
+
+- **Rider:** 1 name → 2 join (press **Join rideout**) → 3 power source → 4 wait for the start → 5 ride.
+- **Host:** 1 open the lobby → 2 invite riders → 3 own power source (the host rides too) → 4 see who's here and who is ready, pick a route, **Start the rideout** → 5 ride.
+
+How the ride works (plan §5.2–5.3):
+
+- Every tab simulates its own rider: power → speed with the plan's physics model, 20 Hz on a Worker clock. The host relays everyone's positions 10 times a second.
+- Drafting uses the gap to the nearest rider ahead (one lane for now).
+- Four built-in routes (2 to 20 km), generated from formulas, so every tab has the identical profile.
+
+Checked locally with three tabs of the built-in browser, using simulated power:
+
+- The name step shows whether the host is online. Joining took 0.3–0.4 s.
+- The host's "Who's here" list showed each rider's power source and "✓ ready". The start button stays disabled until the host has a power source.
+- After the start, every tab counted down from 5 and the riders' positions and watts appeared on all screens. At 300 W against 150 W, the gap grew as expected.
+- **Late join:** a third rider joined during the ride, saw "The rideout is under way", connected power and pressed **Start riding**. Their clock counts from the group start.
+- **Finish and results:** finish times were interpolated at the line (1:10 and 1:13). When the host ended the rideout, all three tabs showed the same results, including "did not finish (0.27 km)".
+- **Drafting:** host 4 m behind a rider, both at 250 W: the host's drag dropped 20 %, and it rode 35.8 km/h against the leader's 35.4.
+- Physics anchor: 250 W, 83 kg, flat → 36.87 km/h (plan: 36.9). `npm run test:ride` also checks the routes and the Bluetooth data parsers against hand-built packets.
+
+Not tried yet: a real Bluetooth trainer or power meter (the FTMS and Cycling Power code follows the specs, but no device has been connected), a phone on mobile data, and a host reload during a ride (the ride restarts in the lobby). The FIT export isn't wired into the ride yet.

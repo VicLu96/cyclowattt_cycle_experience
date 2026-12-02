@@ -11,7 +11,8 @@
     "relay-check": "node network/relay-check.mjs",
     "hidden-host": "node hidden-host/run.mjs",
     "make-fit": "node strava-fit/make-fit.mjs",
-    "check-fit": "node strava-fit/check-fit.mjs"
+    "check-fit": "node strava-fit/check-fit.mjs",
+    "test:ride": "node tests/ride-core.test.mjs"
   },
   "dependencies": {
     "nostr-tools": "2.26.1",
