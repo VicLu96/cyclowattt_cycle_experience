@@ -17,7 +17,8 @@ import { speedStep } from './lib/physics.js';
 import { ROUTES } from './lib/routes.js';
 
 const $ = (id) => document.getElementById(id);
-const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+// Let the loading text paint between steps; in a hidden window no frame comes, so go on after 100 ms anyway.
+const frame = () => Promise.race([new Promise((r) => requestAnimationFrame(() => r())), new Promise((r) => setTimeout(r, 100))]);
 const SPEEDS = [1, 2, 5, 20];
 const CIRCUITS = [
   { id: 'raten', name: 'Raten loop (real terrain)', pack: './circuits/raten/' },
