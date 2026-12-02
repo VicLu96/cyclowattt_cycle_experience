@@ -135,6 +135,16 @@ export async function loadCircuitPack(base, onProgress = () => {}) {
     ground = { mid: { ...meta.ground.mid, texture: midTex }, far: { ...meta.ground.far, texture: farTex } };
   }
 
+  // What stands along the road (M3).
+  let features = null;
+  let trees = null;
+  if (meta.features) {
+    onProgress('Loading houses and trees…');
+    const [f, t] = await Promise.all([fetch(base + meta.features.file).then((r) => r.json()), meta.trees ? fetchBin(base + meta.trees.file) : null]);
+    features = f;
+    trees = t ? new Int16Array(t.buffer, t.byteOffset, t.byteLength / 2) : null;
+  }
+
   let lake = null;
   if (meta.lake) {
     const { nx, nz, x0, z0, cell } = meta.mid;
@@ -146,5 +156,5 @@ export async function loadCircuitPack(base, onProgress = () => {}) {
       at: (x, z) => isLake(Math.round((x - x0) / cell), Math.round((z - z0) / cell)),
     };
   }
-  return { meta, path, route: routeFromPath(path, meta), mid, far, lake, land, ground };
+  return { meta, path, route: routeFromPath(path, meta), mid, far, lake, land, ground, features, trees };
 }

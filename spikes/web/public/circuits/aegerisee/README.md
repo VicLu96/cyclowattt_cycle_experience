@@ -7,8 +7,11 @@ Built 2026-12-02 by `tools/circuit/build.mjs` from `tools/circuit/aegerisee.json
 - `lake.bin`: one bit per mid-grid cell that is lake surface
 - `landcover.bin`: one land-use class per mid-grid cell (meadow, forest, farmland, built, water, wetland, rock, orchard, park)
 - `ground-mid.jpg`, `ground-far.jpg`: aerial colour (SWISSIMAGE), north up
+- `features.json`: buildings, single trees, barriers, railways, lamps, bus stops, crossings and places near the road (OSM)
+- `trees.bin`: tree tops within 150 m of the road from the NFI vegetation height model (BAFU)
 
 Sources and licences:
 
 - Heights and aerial photos: swissALTI3D, swissALTIRegio, SWISSIMAGE, © swisstopo (free geodata, source must be named).
+- Tree heights: NFI vegetation height model, © BAFU / WSL (Swiss National Forest Inventory), free geodata.
 - Route and land use: © OpenStreetMap contributors. The route geometry and the land-cover grid are derived from OpenStreetMap and are available under the Open Database Licence (ODbL) 1.0.

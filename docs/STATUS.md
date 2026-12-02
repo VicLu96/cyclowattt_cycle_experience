@@ -1,6 +1,6 @@
 # CycloWattt — status and how to continue
 
-Last updated: 2026-12-02, during milestone M3. This file is the hand-over point: read it first when picking the work up again.
+Last updated: 2026-12-02, after milestone M3 (first version). This file is the hand-over point: read it first when picking the work up again.
 
 ## Live
 
@@ -20,10 +20,11 @@ Last updated: 2026-12-02, during milestone M3. This file is the hand-over point:
 | Terrain level of detail | Chunks with 3 detail levels + skirts, horizon ring chunked | `world/terrain.js` |
 | Branding prototype | CYCLOWATT arches (start/finish, Raten pass), 76 roadside boards, km-to-go boards, **jersey** | `world/branding.js`, logos in `brand/` and `spikes/web/public/brand/` |
 | M2 | Ground from SWISSIMAGE (year 2019) + OSM land cover; Lambert ground shader | `world/ground.js`, pipeline stages 5–6 |
+| M3 (first version) | 2,268 houses with gable or flat roofs, 16,755 measured trees + 23k forest fill, railway, fences, lamps, bus stops, zebra crossings, village signs | `world/objects.js`, pipeline stage 7 (OSM features + NFI vegetation height model) |
 
 Results and numbers: `docs/02_phase0_spike_results.md` §§5–9. Plans: `docs/01_implementation_plan.md` (decision log §12, backlog §13), `docs/03_ride_graphics_plan.md` (graphics; milestones §10).
 
-## In progress: M3 (houses, trees, everything next to the road)
+## M3 notes (done as a first version; kept for reference)
 
 Asked for by Victor: "add the houses, trees and everything that is next to the street, so it looks realistic". The list is in plan 03 §6.6b.
 
@@ -53,6 +54,17 @@ Asked for by Victor: "add the houses, trees and everything that is next to the s
 - From the road, the ground photo looks soft close up.
 - Railway ballast and parking areas show as grey patches beside the road. That's real, and M3 objects should cover it.
 - Building heights from swissSURFACE3D − swissALTI3D are planned (§6.5) but deferred: OSM tags + fallbacks first.
+
+## Next
+
+- Victor's review of M2 + M3 in the viewer. Good spots: km 0.2 Oberägeri (drone), 1.2 lake road, 12.3 Rothenthurm village, 21.5 forest on the Raten climb.
+- M3 polish if wanted:
+  - building heights from swissSURFACE3D minus swissALTI3D
+  - better tree models (billboards beyond ~200 m)
+  - hedges and fences beyond OSM, benches and fountains, kerbs and pavements in villages
+- M4: animated riders + bot riders in the viewer.
+- M6: the 3D view in the actual ride (route choice, pack loading in the lobby, overlay HUD, fallback).
+- M7: quality presets, mobile check, screenshot test bench.
 
 ## Open questions for Victor
 

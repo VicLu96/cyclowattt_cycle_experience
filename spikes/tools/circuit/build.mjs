@@ -359,7 +359,8 @@ const osm = JSON.parse(
   (
     await cached('landcover-osm.json', async () => {
       for (let attempt = 0; ; attempt++) {
-        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(overpassQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } });
+        // Retry on server errors and on network failures alike.
+        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(overpassQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } }).catch((e) => ({ ok: false, status: e.message }));
         if (res.ok) return new Uint8Array(await res.arrayBuffer());
         if (attempt >= 3) throw new Error(`Overpass ${res.status}`);
         await new Promise((r) => setTimeout(r, 15000 * (attempt + 1)));
@@ -543,7 +544,214 @@ const af = await aerial(farRect, farW, farH, 1, 'img4');
 writeJpeg('ground-far.jpg', af.rgb, farW, farH, 80);
 log(`aerial far: ${af.tiles} tiles → ${farW} × ${farH} px (${(farRect.w / farW).toFixed(1)} m/px) (${secs()})`);
 
-// ---- 7. write the pack -----------------------------------------------------------------------------
+// ---- 7. what stands along the road (M3): OSM features and tree tops -----------------------------------
+// One Overpass query for the corridor (cached): buildings, single trees, barriers, railways, lamps, bus stops,
+// crossings and place names, kept only near the road. Tree tops come from the NFI vegetation height model.
+const ROUTE_HASH = new Map();
+const RCELL = 50;
+for (let k = 0; k < n; k++) {
+  const x = pts[k][0] - origin.E;
+  const z = -(pts[k][1] - origin.N);
+  const key = `${Math.floor(x / RCELL)},${Math.floor(z / RCELL)}`;
+  if (!ROUTE_HASH.has(key)) ROUTE_HASH.set(key, []);
+  ROUTE_HASH.get(key).push(k);
+}
+/** Distance from (x, z) to the nearest route sample, and that sample's index (searches ±r cells). */
+function routeNear(x, z, reach = 450) {
+  const r = Math.ceil(reach / RCELL);
+  const cx = Math.floor(x / RCELL);
+  const cz = Math.floor(z / RCELL);
+  let best = Infinity;
+  let bk = -1;
+  for (let dx = -r; dx <= r; dx++)
+    for (let dz = -r; dz <= r; dz++) {
+      const arr = ROUTE_HASH.get(`${cx + dx},${cz + dz}`);
+      if (!arr) continue;
+      for (const k of arr) {
+        const d2 = (pts[k][0] - origin.E - x) ** 2 + (-(pts[k][1] - origin.N) - z) ** 2;
+        if (d2 < best) {
+          best = d2;
+          bk = k;
+        }
+      }
+    }
+  return { d: Math.sqrt(best), k: bk };
+}
+const cor = (() => {
+  const M2 = 450;
+  const xs = pts.map((p) => p[0] - origin.E);
+  const zs = pts.map((p) => -(p[1] - origin.N));
+  const c = [
+    [Math.min(...xs) - M2, Math.min(...zs) - M2],
+    [Math.max(...xs) + M2, Math.min(...zs) - M2],
+    [Math.min(...xs) - M2, Math.max(...zs) + M2],
+    [Math.max(...xs) + M2, Math.max(...zs) + M2],
+  ].map(([x, z]) => toWGS84(x + origin.E, origin.N - z));
+  return `${Math.min(...c.map((q) => q[0])).toFixed(5)},${Math.min(...c.map((q) => q[1])).toFixed(5)},${Math.max(...c.map((q) => q[0])).toFixed(5)},${Math.max(...c.map((q) => q[1])).toFixed(5)}`;
+})();
+const featureQuery = `[out:json][timeout:180];(
+way["building"](${cor});relation["building"](${cor});
+node["natural"="tree"](${cor});
+way["barrier"~"^(fence|hedge|wall|retaining_wall|guard_rail)$"](${cor});
+way["railway"="rail"](${cor});
+node["highway"~"^(street_lamp|bus_stop|crossing)$"](${cor});
+node["place"~"^(village|town|hamlet|suburb)$"](${cor});
+);out geom;`;
+const fosm = JSON.parse(
+  (
+    await cached('features-osm.json', async () => {
+      for (let attempt = 0; ; attempt++) {
+        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(featureQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } }).catch((e) => ({ ok: false, status: e.message }));
+        if (res.ok) return new Uint8Array(await res.arrayBuffer());
+        if (attempt >= 3) throw new Error(`Overpass ${res.status}`);
+        await new Promise((r) => setTimeout(r, 15000 * (attempt + 1)));
+      }
+    })
+  ).toString('utf8'),
+);
+const r1 = (v) => Math.round(v * 10) / 10;
+const ringArea = (r) => {
+  let a = 0;
+  for (let k = 0; k < r.length; k++) a += r[k][0] * r[(k + 1) % r.length][1] - r[(k + 1) % r.length][0] * r[k][1];
+  return a / 2;
+};
+const features = { buildings: [], trees: [], barriers: [], rail: [], lamps: [], busStops: [], crossings: [], places: [] };
+const num = (v) => {
+  const f = parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(f) ? f : null;
+};
+for (const e of fosm.elements) {
+  const t = e.tags ?? {};
+  if (e.type === 'node') {
+    const [x, z] = toLocal(e);
+    const near = routeNear(x, z, 1500);
+    if (t.natural === 'tree' && near.d < 150) features.trees.push([r1(x), r1(z)]);
+    else if (t.highway === 'street_lamp' && near.d < 40) features.lamps.push([r1(x), r1(z)]);
+    else if (t.highway === 'bus_stop' && near.d < 40) features.busStops.push([r1(x), r1(z), String(t.name ?? '').slice(0, 40)]);
+    else if (t.highway === 'crossing' && near.d < 4) features.crossings.push(Math.round(near.k * STEP * 10) / 10);
+    else if (t.place && near.d < 1500 && t.name) features.places.push({ name: String(t.name).slice(0, 40), kind: t.place, x: r1(x), z: r1(z) });
+    continue;
+  }
+  let ring = null;
+  if (e.type === 'way' && e.geometry?.length >= 2) ring = e.geometry.map(toLocal);
+  else if (e.type === 'relation') {
+    const outer = rings((e.members ?? []).filter((m) => m.type === 'way' && m.role !== 'inner' && m.geometry?.length >= 2).map((m) => m.geometry.map(toLocal)));
+    ring = outer.sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)))[0] ?? null;
+  }
+  if (!ring) continue;
+  const minD = Math.min(...ring.map(([x, z]) => routeNear(x, z, 500).d));
+  if (t.building) {
+    if (minD > 400) continue;
+    if (ring.length > 3 && Math.hypot(ring[0][0] - ring.at(-1)[0], ring[0][1] - ring.at(-1)[1]) < 0.01) ring = ring.slice(0, -1);
+    const area = Math.abs(ringArea(ring));
+    if (ring.length < 3 || area < 8 || area > 20000 || minD < 4.5) continue; // tiny, huge, or on the road
+    if (ringArea(ring) < 0) ring.reverse(); // one winding for all
+    features.buildings.push({ p: ring.map(([x, z]) => [r1(x), r1(z)]), h: num(t.height), lv: num(t['building:levels']), t: String(t.building).slice(0, 20), roof: t['roof:shape'] ?? null });
+  } else if (t.barrier && minD < 60) features.barriers.push({ k: t.barrier, p: ring.map(([x, z]) => [r1(x), r1(z)]) });
+  else if (t.railway === 'rail' && minD < 300) features.rail.push(ring.map(([x, z]) => [r1(x), r1(z)]));
+}
+features.crossings.sort((a, b) => a - b);
+log(`features: ${features.buildings.length} buildings, ${features.trees.length} OSM trees, ${features.barriers.length} barriers, ${features.rail.length} rail ways, ${features.lamps.length} lamps, ${features.busStops.length} bus stops, ${features.crossings.length} crossings, ${features.places.length} places (${secs()})`);
+
+// Tree tops from the NFI vegetation height model (BAFU, lidar): the 1 m level, read in 512 m blocks along the
+// corridor (±150 m). Each block takes the newest lidar year that has data there.
+const vhmYears = [];
+{
+  const d = await getJson(`${STAC}/collections/ch.bafu.landesforstinventar-vegetationshoehenmodell_lidar/items?limit=100`, 'vhm-items.json');
+  for (const f of d.features) {
+    const href = Object.values(f.assets).find((a) => a.href.endsWith('.tif'))?.href;
+    const y = /_(\d{4})$/.exec(f.id)?.[1];
+    if (href && y) vhmYears.push({ year: y, href });
+  }
+  vhmYears.sort((a, b) => b.year.localeCompare(a.year));
+}
+const VHM_BLOCK = 512;
+const vhmBlocks = new Set();
+for (let k = 0; k < n; k += 4)
+  for (const [dx, dz] of [
+    [0, 0],
+    [150, 0],
+    [-150, 0],
+    [0, 150],
+    [0, -150],
+  ]) {
+    const E = pts[k][0] + dx;
+    const N = pts[k][1] + dz;
+    vhmBlocks.add(`${Math.floor(E / VHM_BLOCK)},${Math.floor(N / VHM_BLOCK)}`);
+  }
+const vhmImgs = new Map();
+const vhmImage = (y) => {
+  if (!vhmImgs.has(y.year)) vhmImgs.set(y.year, fromUrl(y.href).then(async (tf) => ({ img: await tf.getImage(1), base: await tf.getImage(0) })));
+  return vhmImgs.get(y.year);
+};
+const treeTops = [];
+let vhmUsed = {};
+await pool([...vhmBlocks], 4, async (key) => {
+  const [bx, by] = key.split(',').map(Number);
+  const PAD = 4;
+  const W = VHM_BLOCK + 2 * PAD;
+  let grid = null;
+  for (const y of vhmYears) {
+    const buf = await cached(`vhm-${y.year}-${bx}-${by}.f32`, async () => {
+      const { img, base } = await vhmImage(y);
+      const [ox, oy] = base.getOrigin(); // the 1 m level shares the origin; pixels are 1 m
+      const c0 = Math.round(bx * VHM_BLOCK - ox) - PAD;
+      const r0 = Math.round(oy - (by + 1) * VHM_BLOCK) - PAD;
+      const [data] = await img.readRasters({ window: [c0, r0, c0 + W, r0 + W] });
+      return new Uint8Array(new Float32Array(data).buffer);
+    });
+    const f = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    let valid = 0;
+    for (let q = 0; q < f.length; q += 97) if (f[q] > -1 && f[q] < 100) valid++;
+    if (valid > (f.length / 97) * 0.5) {
+      grid = f;
+      vhmUsed[y.year] = (vhmUsed[y.year] ?? 0) + 1;
+      break;
+    }
+  }
+  if (!grid) return;
+  const at = (i, j) => {
+    const v = grid[j * W + i];
+    return v > -1 && v < 100 ? v : 0;
+  };
+  for (let j = PAD; j < PAD + VHM_BLOCK; j++)
+    for (let i = PAD; i < PAD + VHM_BLOCK; i++) {
+      const h = at(i, j);
+      if (h < 4) continue;
+      const rad = h > 15 ? 3 : 2; // bigger trees have bigger crowns
+      let top = true;
+      for (let dj = -rad; dj <= rad && top; dj++)
+        for (let di = -rad; di <= rad; di++) {
+          if (!di && !dj) continue;
+          const o = at(i + di, j + dj);
+          if (o > h || (o === h && (dj < 0 || (dj === 0 && di < 0)))) {
+            top = false;
+            break;
+          }
+        }
+      if (!top) continue;
+      const E = bx * VHM_BLOCK + (i - PAD) + 0.5;
+      const N = (by + 1) * VHM_BLOCK - (j - PAD) - 0.5;
+      const x = E - origin.E;
+      const z = -(N - origin.N);
+      const near = routeNear(x, z, 200);
+      if (near.d < 4.5 || near.d > 150) continue;
+      treeTops.push([x, z, h]);
+    }
+});
+{
+  const arr = new Int16Array(treeTops.length * 3);
+  treeTops.forEach(([x, z, h], q) => {
+    arr[q * 3] = Math.round(x * 2);
+    arr[q * 3 + 1] = Math.round(z * 2);
+    arr[q * 3 + 2] = Math.round(h * 4);
+  });
+  writeFileSync(join(OUT, 'trees.bin'), new Uint8Array(arr.buffer));
+}
+writeFileSync(join(OUT, 'features.json'), JSON.stringify(features));
+log(`tree tops: ${treeTops.length} within 150 m of the road (${vhmBlocks.size} blocks of 512 m; lidar years used ${JSON.stringify(vhmUsed)}) (${secs()})`);
+
+// ---- 8. write the pack -----------------------------------------------------------------------------
 function writeGrid(g, file) {
   let min = Infinity;
   let max = -Infinity;
@@ -563,7 +771,7 @@ const pack = {
   name: cfg.name,
   about: cfg.about,
   built: new Date().toISOString().slice(0, 10),
-  credits: 'Heights and aerial photos: swissALTI3D, swissALTIRegio, SWISSIMAGE © swisstopo. Route and land use: © OpenStreetMap contributors (ODbL), routed with OSRM.',
+  credits: 'Heights and aerial photos: swissALTI3D, swissALTIRegio, SWISSIMAGE © swisstopo. Tree heights: NFI vegetation height model © BAFU/WSL. Route, land use, buildings: © OpenStreetMap contributors (ODbL), routed with OSRM.',
   origin,
   closed: true,
   length: Number(L.toFixed(2)),
@@ -578,6 +786,8 @@ const pack = {
   far: writeGrid(far, 'far.bin'),
   lake,
   landcover: { file: 'landcover.bin', classes: LAND_CLASSES, areaKm2: landStats },
+  features: { file: 'features.json', counts: Object.fromEntries(Object.entries(features).map(([k, v]) => [k, v.length])) },
+  trees: { file: 'trees.bin', count: treeTops.length, format: 'Int16 x·2, z·2, height·4 per tree', lidarYears: vhmUsed },
   ground: {
     mid: { file: 'ground-mid.jpg', x0: midRect.x0, z0: midRect.z0, w: midRect.w, h: midRect.h, px: [midW, midH] },
     far: { file: 'ground-far.jpg', x0: farRect.x0, z0: farRect.z0, w: farRect.w, h: farRect.h, px: [farW, farH] },
@@ -591,10 +801,13 @@ writeFileSync(
     `- \`mid.bin\`, \`far.bin\`: terrain heights as 16-bit values between each grid's min and max (10 m and 40 m)\n` +
     `- \`lake.bin\`: one bit per mid-grid cell that is lake surface\n` +
     `- \`landcover.bin\`: one land-use class per mid-grid cell (${LAND_CLASSES.join(', ')})\n` +
-    `- \`ground-mid.jpg\`, \`ground-far.jpg\`: aerial colour (SWISSIMAGE), north up\n\n` +
+    `- \`ground-mid.jpg\`, \`ground-far.jpg\`: aerial colour (SWISSIMAGE), north up\n` +
+    `- \`features.json\`: buildings, single trees, barriers, railways, lamps, bus stops, crossings and places near the road (OSM)\n` +
+    `- \`trees.bin\`: tree tops within 150 m of the road from the NFI vegetation height model (BAFU)\n\n` +
     `Sources and licences:\n\n` +
     `- Heights and aerial photos: swissALTI3D, swissALTIRegio, SWISSIMAGE, © swisstopo (free geodata, source must be named).\n` +
+    `- Tree heights: NFI vegetation height model, © BAFU / WSL (Swiss National Forest Inventory), free geodata.\n` +
     `- Route and land use: © OpenStreetMap contributors. The route geometry and the land-cover grid are derived from OpenStreetMap and are available under the Open Database Licence (ODbL) 1.0.\n`,
 );
-const sizes = ['circuit.json', 'mid.bin', 'far.bin', 'lake.bin', 'landcover.bin', 'ground-mid.jpg', 'ground-far.jpg'].filter((f) => existsSync(join(OUT, f))).map((f) => [f, readFileSync(join(OUT, f)).length]);
+const sizes = ['circuit.json', 'mid.bin', 'far.bin', 'lake.bin', 'landcover.bin', 'ground-mid.jpg', 'ground-far.jpg', 'features.json', 'trees.bin'].filter((f) => existsSync(join(OUT, f))).map((f) => [f, readFileSync(join(OUT, f)).length]);
 log(`pack: ${sizes.map(([f, s]) => `${f} ${(s / 1024).toFixed(0)} KB`).join(', ')}; total ${(sizes.reduce((a, [, s]) => a + s, 0) / 1048576).toFixed(2)} MB (${secs()})`);

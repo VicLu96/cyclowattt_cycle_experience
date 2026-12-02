@@ -337,3 +337,55 @@ Pipeline: `spikes/tools/circuit/build.mjs` (`npm run circuit -- aegerisee`), con
 - The texture direction was checked, so the wordmark reads correctly from behind and from the front.
 
 **Boards and villages:** the roadside boards now skip built-up land, so 76 boards instead of 82.
+
+## 10. Houses, trees and the roadside, milestone M3 (2026-12-02)
+
+**Pipeline** (`tools/circuit/build.mjs`, stage 7):
+- **OSM features:** one Overpass query along the corridor (±450 m), kept only near the road. On the Raten loop:
+  - 2,268 buildings within 400 m (not overlapping the road)
+  - 22 rail ways, 22 fences, hedges and walls, 13 mapped street lamps, 44 bus stops
+  - 31 crossings on the route and 18 place names
+- **Tree tops:** the NFI vegetation height model (BAFU/WSL, `ch.bafu.landesforstinventar-vegetationshoehenmodell_lidar`).
+  - One national cloud-optimised GeoTIFF per lidar year, 0.5 m, 12 levels.
+  - Read at 1 m in 93 blocks of 512 m along the road (±150 m), newest year with data first: 2025 covers all of them.
+  - Local maxima above 4 m in a 5 × 5 m window (7 × 7 m for trees over 15 m) give 16,755 trees with real positions and heights.
+- **Pack:** 11.3 MB (features.json 322 KB, trees.bin 98 KB). The Ägerisee pack: 2,041 buildings, 11,987 trees, no railway nearby, 8.6 MB. Fresh build ~2.5 min for this stage; Overpass and the lidar blocks are cached.
+
+**Viewer** (`world/objects.js`):
+- **Houses:**
+  - Small, roughly rectangular footprints (2,002 of 2,268) get box walls and a gable roof. The ridge runs along the long side, pitch 32–44°, with a 0.5 m overhang; roofs are red-brown or grey.
+  - The rest are extruded with a flat roof.
+  - Plaster walls with a window every 3 m per storey; barns and sheds are wooden.
+  - Height from OSM `height` or `building:levels`, otherwise by type (house ~2 storeys).
+  - Merged per 1 km chunk.
+- **Trees:**
+  - The 16,755 measured trees, plus 23,324 placed in forest land cover 150–450 m from the road, so forests don't stop abruptly.
+  - Conifers (70 % in forest) and broadleaves, instanced per 500 m chunk with colour variation, and hidden beyond ~1 km.
+- **Roadside:**
+  - railway (ballast, two rails, a mast every 50 m)
+  - fences (posts + two rails), hedges, walls, guard rails
+  - street lamps: the mapped ones, plus one every 35 m in villages, 113 in all
+  - yellow bus stop signs
+  - yellow zebra crossings (31)
+  - blue village entry signs and exit signs with a red stripe, named after the nearest place (12)
+  - delineator posts now only outside villages
+- **Numbers** at 1280 × 720:
+
+  | Where | Triangles | Draw calls | Frame rate |
+  | --- | --- | --- | --- |
+  | Village (Rothenthurm) | 0.71 M | 280 | 60 fps |
+  | Forest on the Raten climb, first person | 0.98 M | 255 | 60 fps |
+
+  The viewer builds in ~5 s (objects 3.7 s).
+- **Looks:**
+  - Oberägeri and Rothenthurm are recognisable from the road and from above.
+  - The lake road has houses and trees between road and lake.
+  - On the Raten climb the road runs along a real forest edge.
+
+**Not yet:**
+- Building heights from the surface model (they come from OSM tags and types).
+- Real roof shapes (swissBUILDINGS3D).
+- Hedges and fences beyond the 22 mapped ones.
+- Benches, fountains, kerbs and pavements.
+- Tree models are simple cones and blobs.
+- The first build of the viewer takes ~5 s.

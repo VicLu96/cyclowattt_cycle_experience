@@ -65,7 +65,7 @@ function asphaltTexture(width, period, maxAniso) {
   return t;
 }
 
-export function buildRoad(scene, path, { width = 6, maxAniso = 8 } = {}) {
+export function buildRoad(scene, path, { width = 6, maxAniso = 8, skipPost = null } = {}) {
   const group = new THREE.Group();
   const half = width / 2;
   const period = 9; // m: 3 m dash, 6 m gap
@@ -94,6 +94,7 @@ export function buildRoad(scene, path, { width = 6, maxAniso = 8 } = {}) {
       const off = side * (half + 1.6);
       const x = path.xs[i] - path.tz[i] * off;
       const z = path.zs[i] + path.tx[i] * off;
+      if (skipPost && skipPost(x, z)) continue; // e.g. no delineator posts in villages
       q.setFromAxisAngle(up, Math.atan2(path.tx[i], path.tz[i]));
       m.compose(new THREE.Vector3(x, path.ys[i] - 0.4, z), q, new THREE.Vector3(1, 1, 1));
       posts.setMatrixAt(k, m);

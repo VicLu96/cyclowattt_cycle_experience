@@ -9,6 +9,7 @@ import { loadCircuitPack } from './world/pack.js';
 import { buildRoad } from './world/road.js';
 import { buildBranding, loadLogo, jerseyTexture } from './world/branding.js';
 import { groundMaterial } from './world/ground.js';
+import { buildBuildings, buildTrees, buildRoadside } from './world/objects.js';
 import { createRider } from './world/rider.js';
 import { createCameras, CAMERA_MODES } from './world/cameras.js';
 import { makePose } from './world/path.js';
@@ -94,6 +95,7 @@ let extraTris = '';
 let ring = null;
 let lake = null;
 let landAt = null;
+let packData = null;
 if (packDef) {
   const pack = await loadCircuitPack(packDef.pack, async (t) => {
     status(t);
@@ -113,6 +115,7 @@ if (packDef) {
   const midMat = pack.ground ? groundMaterial({ photo: pack.ground.mid, land: pack.land, verge: true }) : null;
   const farMat = pack.ground ? groundMaterial({ photo: pack.ground.far }) : null;
   landAt = pack.land?.at ?? null;
+  packData = pack;
   terrain = buildTerrain(world.scene, pack.path, { base, area, isWater: lake?.at, floorY: far.min - 60, material: midMat });
   ring = buildFarTerrain(world.scene, far, area, { material: farMat });
   const water = lake ? buildWater(world.scene, mid, lake) : null;
@@ -131,7 +134,20 @@ if (packDef) {
   terrainMs = performance.now() - tTerrain;
 }
 const path = circuit.path;
-buildRoad(world.scene, path, { maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
+buildRoad(world.scene, path, { maxAniso: world.renderer.capabilities.getMaxAnisotropy(), skipPost: landAt ? (x, z) => landAt(x, z) === 3 : null });
+// Houses, trees and everything next to the road (M3), when the pack has them.
+let treesObj = null;
+let objStats = '';
+if (packData?.features) {
+  status('Building houses, trees and the roadside…');
+  await frame();
+  const tObj = performance.now();
+  const houses = buildBuildings(world.scene, packData.features.buildings, { heightAt: terrain.heightAt });
+  const mid = packData.mid;
+  treesObj = buildTrees(world.scene, packData.trees ?? new Int16Array(0), { heightAt: terrain.heightAt, landAt, path, area: { minX: mid.minX, maxX: mid.maxX, minZ: mid.minZ, maxZ: mid.maxZ } });
+  const side = buildRoadside(world.scene, packData.features, { path, heightAt: terrain.heightAt, landAt });
+  objStats = `${houses.count} houses (${houses.gables} gabled), ${treesObj.real} + ${treesObj.count - treesObj.real} trees, ${side.counts.lamps} lamps, ${side.counts.villageSigns} village signs, ${side.counts.crossings} crossings, ${side.counts.railWays} rail ways · ${((performance.now() - tObj) / 1000).toFixed(1)} s`;
+}
 status('Putting up the CYCLOWATT boards…');
 await frame();
 const brand = await buildBranding(world.scene, { path, route: circuit.route, heightAt: terrain.heightAt, lake, landAt, maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
@@ -275,6 +291,7 @@ function showStats(now) {
     extraTris ? ['', extraTris] : null,
     ['Land drawn', `${(landTris / 1000).toFixed(0)} k tri (before culling)`],
     ['Branding', `${brand.arches} arches, ${brand.boards} boards, ${brand.distance} km boards`],
+    objStats ? ['Objects', objStats] : null,
     ['Built in', `${(buildMs / 1000).toFixed(1)} s (land ${(terrainMs / 1000).toFixed(1)} s)`],
   ].filter(Boolean);
   $('stats').replaceChildren(
@@ -307,7 +324,10 @@ function tick(now) {
   rider.object.visible = cams.mode !== 'first'; // in first person you are the rider: the camera would sit inside the helmet
   cams.update(dt, { riderPos: rider.object.position, pose, d: state.d, lean: Math.atan((v * v * (curvature / 12)) / 9.81) });
   world.follow(rider.object.position);
-  if (++lodTick % 6 === 1) landTris = terrain.update(world.camera.position) + (ring ? ring.update(world.camera.position) : 0); // detail by distance
+  if (++lodTick % 6 === 1) {
+    landTris = terrain.update(world.camera.position) + (ring ? ring.update(world.camera.position) : 0); // detail by distance
+    treesObj?.update(world.camera.position);
+  }
   world.render();
   if (now - statsAt > 500) {
     showStats(now);
