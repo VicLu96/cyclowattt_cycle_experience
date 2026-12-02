@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CycloWattt network test</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --muted: color-mix(in srgb, CanvasText 62%, transparent);
+        --line: color-mix(in srgb, CanvasText 16%, transparent);
+        --card: color-mix(in srgb, CanvasText 4%, Canvas);
+        --host: #2f6fd6;
+        --join: #1d8049;
+        --warn: #a86400;
+        --err: #c0392b;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        line-height: 1.45;
+      }
+      body { margin: 0; background: Canvas; color: CanvasText; }
+      a { color: var(--host); }
+      code, .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.92em; }
+
+      .banner { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 20px; color: #fff; background: #5f6368; }
+      .banner.host { background: var(--host); }
+      .banner.join { background: var(--join); }
+      .banner.warn { background: var(--warn); }
+      .mode-label { font-weight: 700; font-size: 1.15rem; letter-spacing: 0.02em; }
+      .mode-sub { flex: 1 1 260px; opacity: 0.92; }
+      .banner button { background: transparent; color: #fff; border: 1px solid #fff9; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 0.9rem; }
+
+      main { max-width: 980px; margin: 0 auto; padding: 18px 20px 56px; }
+      h1 { font-size: 1.5rem; margin: 6px 0 4px; }
+      h2 { font-size: 1.2rem; margin: 0 0 6px; }
+      h3 { font-size: 1rem; margin: 22px 0 6px; }
+      .lead { color: var(--muted); max-width: 70ch; margin-top: 0; }
+      .name { margin: 16px 0; }
+      .name input { width: 16em; }
+
+      .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+      .card { border: 1px solid var(--line); border-top: 5px solid; border-radius: 12px; padding: 16px 20px; background: var(--card); }
+      .card.host { border-top-color: var(--host); }
+      .card.join { border-top-color: var(--join); }
+      .card p { margin: 0 0 8px; }
+      .card ol { padding-left: 20px; margin: 8px 0 14px; }
+      input[type='text'], input[type='password'], input:not([type]) { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: Canvas; color: CanvasText; }
+      #joinCode { width: 8.5em; font-family: ui-monospace, monospace; font-size: 1.1rem; letter-spacing: 0.15em; text-transform: uppercase; }
+      button.primary { color: #fff; border: 0; border-radius: 8px; padding: 9px 18px; font-size: 1rem; cursor: pointer; }
+      .card.host button.primary { background: var(--host); }
+      .card.join button.primary { background: var(--join); }
+      .hint { color: var(--muted); font-size: 0.88rem; }
+      .hint.bad { color: var(--err); }
+
+      details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; margin: 16px 0; }
+      details > summary { cursor: pointer; font-weight: 600; }
+      .setup ol > li { margin-bottom: 12px; }
+      pre.cmd { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 6px 0; overflow-x: auto; font: 13px ui-monospace, Consolas, monospace; }
+
+      .sharewrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+      .sharewrap .share { flex: 1 1 320px; min-width: 0; }
+      @media (max-width: 560px) {
+        .share { grid-template-columns: 1fr; }
+        .qr { flex: 1 1 100%; }
+        main { padding: 14px 12px 48px; }
+      }
+      .qr { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: #333; text-align: center; font-size: 0.8rem; }
+      .qr canvas { display: block; margin: 0 auto 4px; }
+      .share { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: center; border: 1px solid var(--line); border-left: 5px solid var(--host); border-radius: 10px; padding: 14px 18px; background: var(--card); }
+      .bigcode { font: 700 clamp(1.7rem, 9vw, 2.4rem) ui-monospace, Consolas, monospace; letter-spacing: 0.2em; }
+      .linkrow { display: flex; gap: 8px; min-width: 0; }
+      .linkrow input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 0.9rem; }
+      .note { color: var(--muted); font-size: 0.9rem; grid-column: 1 / -1; margin: 4px 0 0; }
+      #wifiStart { border-left-color: var(--host); background: color-mix(in srgb, var(--host) 8%, Canvas); margin-top: 16px; }
+      .changed { color: var(--warn); font-weight: 600; }
+      .callout { border-left: 4px solid var(--warn); padding: 6px 12px; background: color-mix(in srgb, var(--warn) 10%, Canvas); border-radius: 4px; }
+      .callout.error { border-left-color: var(--err); background: color-mix(in srgb, var(--err) 10%, Canvas); }
+
+      .checklist { list-style: none; padding: 0; margin: 6px 0; }
+      .checklist li { position: relative; padding: 5px 0 5px 30px; }
+      .checklist li::before { position: absolute; left: 0; width: 22px; text-align: center; font-weight: 700; }
+      .checklist li.pending { color: var(--muted); }
+      .checklist li.pending::before { content: '○'; }
+      .checklist li.active::before { content: '…'; color: var(--host); }
+      .checklist li.done::before { content: '✓'; color: var(--join); }
+      .checklist li.error { color: var(--err); }
+      .checklist li.error::before { content: '!'; color: var(--err); }
+
+      table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+      th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); }
+      th { font-weight: 600; color: var(--muted); }
+      #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; max-height: 300px; overflow: auto; background: var(--card); padding: 8px; border-radius: 6px; }
+      #result { font: 12px ui-monospace, monospace; }
+      textarea { width: 100%; box-sizing: border-box; height: 76px; font: 12px ui-monospace, monospace; }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; }
+      .row label { flex: 1 1 220px; }
+      .row input { width: 100%; box-sizing: border-box; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header id="banner" class="banner">
+      <span id="modeLabel" class="mode-label">Not connected</span>
+      <span id="modeSub" class="mode-sub">Choose below: host a ride, or join one.</span>
+      <button id="leave" hidden>Leave and start over</button>
+    </header>
+
+    <main>
+      <!-- ============ START: choose a mode ============ -->
+      <section id="start">
+        <h1>CycloWattt network test</h1>
+        <p class="lead">
+          This page tests how riders find a host and connect to it. One person <b>hosts</b> the ride on their own computer, and everyone else
+          <b>joins</b> with a 6-character code. There is no server: the host's browser tab is the ride server, and public "meeting points"
+          (Nostr relays) only pass the first hello between the two browsers.
+        </p>
+
+        <div class="name">
+          <label>Your name (optional, shown to the others): <input id="name" type="text" maxlength="24" placeholder="e.g. Alex" /></label>
+        </div>
+
+        <div class="cards">
+          <div class="card host">
+            <h2>Host a ride</h2>
+            <p>Your computer runs the ride, and you get a code to share.</p>
+            <ol>
+              <li>Click <b>Start hosting</b>.</li>
+              <li>Send the code or the link to the riders.</li>
+              <li>Keep this tab open for the whole ride. Closing it ends the ride for everyone.</li>
+            </ol>
+            <button id="host" class="primary">Start hosting</button>
+          </div>
+          <div class="card join">
+            <h2>Join a ride</h2>
+            <p>Someone else is hosting. Enter the code they sent you, or simply open their link.</p>
+            <ol>
+              <li>Type the 6-character code.</li>
+              <li>Click <b>Join ride</b>.</li>
+              <li>Wait a few seconds for "Connected".</li>
+            </ol>
+            <input id="joinCode" maxlength="6" placeholder="KX7Q9M" autocomplete="off" spellcheck="false" />
+            <button id="join" class="primary">Join ride</button>
+            <p id="joinHint" class="hint">Codes use letters and digits, without 0, O, 1 and I.</p>
+          </div>
+        </div>
+        <p id="wifiStart" class="callout" hidden></p>
+
+        <details class="setup" open>
+          <summary>Setup: how to start this page and test it</summary>
+          <div id="setupPublic" hidden>
+            <ol>
+              <li><b>Nothing to install.</b> Use Chrome or Edge, on a desktop or on Android. Safari and iPhone are not supported.</li>
+              <li><b>Host:</b> click <b>Start hosting</b> and send the link or the QR code to the riders. Keep the tab open for the whole ride.</li>
+              <li><b>Riders:</b> open the link, or type the code under <b>Join a ride</b>. Riders can be anywhere: at home, at a friend's, on mobile data.</li>
+              <li>
+                If a rider on another network sees "Could not connect to the host", the host adds a free TURN relay under <i>Advanced</i> below
+                and the rider joins again.
+              </li>
+            </ol>
+          </div>
+          <div id="setupLocal">
+          <ol>
+            <li>
+              <b>Browser:</b> Chrome or Edge, on a desktop or on Android. Safari and iPhone are not supported.
+            </li>
+            <li>
+              <b>Start the page on the host's computer.</b> In a terminal:
+              <pre class="cmd">cd C:\Users\luder\Documents\Claude_File_System\cyclowattt_cycle_experience\spikes
+npm install          (first time only)
+npm run dev          → http://localhost:5173/network.html        this computer only
+npm run dev:lan      → https://&lt;this PC's address&gt;:5443/network.html   devices on the same Wi-Fi</pre>
+              Stop it with <code>Ctrl + C</code>.
+            </li>
+            <li>
+              <b>Test alone on one computer:</b> open this page in two tabs or windows. Click <b>Start hosting</b> in the first, then open the join
+              link in the second.
+            </li>
+            <li>
+              <b>Test with a phone or second computer on the same Wi-Fi:</b>
+              <ol type="a">
+                <li>Start the page with <code>npm run dev:lan</code> (not <code>npm run dev</code>). The terminal prints a "Network" address such as <code>https://192.168.1.41:5443/</code>.</li>
+                <li>
+                  The first time, Windows may ask whether Node.js may use the network: allow it on <i>Private networks</i>. Your PC's Wi-Fi must
+                  be set to a private network, and the phone must be on the same Wi-Fi, not on mobile data.
+                </li>
+                <li>On the PC, open <code>https://localhost:5443/network.html</code> and click <b>Start hosting</b>. The host page then shows a Wi-Fi link and a QR code.</li>
+                <li>On the phone, scan the QR code (or type the link). The certificate is self-signed, so the browser warns once: tap <i>Advanced</i> → <i>Proceed</i>.</li>
+                <li>The phone's page joins on its own; both pages show "Connected".</li>
+              </ol>
+            </li>
+            <li>
+              <b>Test from outside your home</b> (a phone on mobile data, friends elsewhere): the page needs a public HTTPS address. That isn't set
+              up yet; it comes once a static host is chosen. If joining fails between different networks, add a TURN relay under
+              <i>Advanced</i> below.
+            </li>
+          </ol>
+          </div>
+          <p id="whereNow" class="hint"></p>
+        </details>
+      </section>
+
+      <!-- ============ HOST view ============ -->
+      <section id="hostView" hidden>
+        <div class="sharewrap">
+          <div class="share">
+            <span>Join code</span>
+            <span id="hostCode" class="bigcode">——————</span>
+
+            <span id="wifiLabel" hidden>Wi-Fi link</span>
+            <span id="wifiRow" class="linkrow" hidden><input id="wifiLink" readonly placeholder="checking this PC's address…" /><button id="copyWifi" data-copy="wifiLink">Copy</button></span>
+            <p id="wifiNote" class="note" hidden></p>
+
+            <span id="localLabel">Join link</span>
+            <span id="localRow" class="linkrow"><input id="hostLink" readonly /><button id="copyLink" data-copy="hostLink">Copy</button></span>
+            <p id="reachNote" class="note"></p>
+          </div>
+          <figure id="qrBox" class="qr" hidden>
+            <canvas id="qr"></canvas>
+            <figcaption>Scan with a phone on the same Wi-Fi</figcaption>
+          </figure>
+        </div>
+
+        <h3>Status</h3>
+        <ul class="checklist">
+          <li id="hs-relays" class="active"><span class="text">Connecting to meeting points…</span></li>
+          <li id="hs-announce" class="pending"><span class="text">Announce the ride so riders can find it</span></li>
+          <li id="hs-wait" class="pending"><span class="text">Wait for riders to join</span></li>
+        </ul>
+
+        <h3>Riders</h3>
+        <table>
+          <thead><tr><th>Rider</th><th>Status</th><th>Connection</th><th>Ping</th><th>Joined after</th></tr></thead>
+          <tbody id="riderRows"><tr><td colspan="5" class="hint">No riders yet. Send them the code or the link above.</td></tr></tbody>
+        </table>
+
+        <p class="callout">You are the <b>host</b>. Keep this tab open: closing or reloading it disconnects every rider. Minimising the window is fine.</p>
+      </section>
+
+      <!-- ============ JOIN view ============ -->
+      <section id="joinView" hidden>
+        <h3>Joining ride <span id="joinCodeShown" class="mono"></span></h3>
+        <ul class="checklist">
+          <li id="js-relays" class="active"><span class="text">Connecting to meeting points…</span></li>
+          <li id="js-host" class="pending"><span class="text">Find the host for this code</span></li>
+          <li id="js-connect" class="pending"><span class="text">Connect directly to the host</span></li>
+          <li id="js-done" class="pending"><span class="text">Connected</span></li>
+        </ul>
+        <p id="joinProblem" class="callout error" hidden></p>
+        <p class="callout">You are a <b>rider</b> in someone else's ride. If the host closes their tab, the ride ends.</p>
+      </section>
+
+      <!-- ============ shared: advanced + technical ============ -->
+      <details id="advanced">
+        <summary>Advanced: meeting points and TURN relay (optional)</summary>
+        <p class="hint">
+          You only need this if riders can't connect across different networks, for example a phone on mobile data. Only the host's settings
+          matter: they are sent to riders inside the encrypted announcement.
+        </p>
+        <h3>Meeting points (Nostr relays, one per line)</h3>
+        <textarea id="relays"></textarea>
+        <h3>STUN / TURN servers (JSON)</h3>
+        <textarea id="ice"></textarea>
+        <p class="hint">
+          To add a free TURN relay: create a free account at metered.ca (Open Relay), then enter its app name and API key here. The key stays in
+          this browser only.
+        </p>
+        <div class="row">
+          <label>Metered app name <input id="meteredApp" type="text" placeholder="yourapp" /></label>
+          <label>Metered API key <input id="meteredKey" type="password" placeholder="kept in this browser only" /></label>
+        </div>
+        <p><button id="fetchTurn">Fetch TURN credentials into the list</button></p>
+        <label><input id="forceRelay" type="checkbox" /> Force every connection through the TURN relay (to test the relay itself)</label>
+      </details>
+
+      <details id="tech">
+        <summary>Technical details (meeting points, log, raw result)</summary>
+        <h3>Meeting points</h3>
+        <table id="relayTable"></table>
+        <h3>Log</h3>
+        <div id="log"></div>
+        <h3>Raw result</h3>
+        <pre id="result">—</pre>
+      </details>
+    </main>
+    <script type="module" src="./network.js"></script>
+  </body>
+</html>

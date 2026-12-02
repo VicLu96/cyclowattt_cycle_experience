@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.log
+
+# generated test files (rebuild with: npm run make-fit)
+spikes/strava-fit/out/

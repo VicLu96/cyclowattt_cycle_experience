@@ -1,0 +1,506 @@
+{
+  "date": "2026-12-02T07:42:46.019Z",
+  "kind": 28548,
+  "events": 3,
+  "results": [
+    {
+      "url": "wss://relay.ditto.pub",
+      "connectMs": 1787,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 6,
+      "latencyMs": [
+        157,
+        211,
+        160,
+        211,
+        160,
+        214
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.guggero.org",
+      "connectMs": 1074,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        24,
+        20,
+        18
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.dwadziesciajeden.pl",
+      "connectMs": 1253,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        51,
+        50,
+        67
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.snort.social",
+      "connectMs": 1439,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        62,
+        59,
+        47
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.mom",
+      "connectMs": 1647,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        83,
+        62,
+        45
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.minibolt.info",
+      "connectMs": 1244,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        70,
+        67,
+        61
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.nostr.com",
+      "connectMs": 1214,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        109,
+        79,
+        76
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.sathoarder.com",
+      "connectMs": 733,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        108,
+        100,
+        114
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nos.lol",
+      "connectMs": 1569,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        110,
+        116,
+        41
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.nostr.net",
+      "connectMs": 1343,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        54,
+        612,
+        128
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.hifish.org",
+      "connectMs": 597,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        132,
+        87,
+        138
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.azzamo.net",
+      "connectMs": 442,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        156,
+        175,
+        105
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostrelay.circum.space",
+      "connectMs": 773,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        156,
+        160,
+        116
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.oxtr.dev",
+      "connectMs": 1729,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        180,
+        78,
+        158
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.overmind.lol",
+      "connectMs": 1098,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        153,
+        170,
+        161
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.primal.net",
+      "connectMs": 1437,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        161,
+        93,
+        166
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.nostrhub.fr",
+      "connectMs": 1376,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        168,
+        171,
+        142
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.mostro.network",
+      "connectMs": 1477,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        228,
+        179,
+        173
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.fundstr.me",
+      "connectMs": 1286,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        196,
+        199,
+        105
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://bucket.coracle.social",
+      "connectMs": 751,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        214,
+        247,
+        212
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.notoshi.win",
+      "connectMs": 1913,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        250,
+        230,
+        315
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.wavlake.com",
+      "connectMs": 1776,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        265,
+        291,
+        233
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.damus.io",
+      "connectMs": 2009,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        296,
+        273,
+        262
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://offchain.pub",
+      "connectMs": 2175,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        308,
+        310,
+        262
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.liberty.fans",
+      "connectMs": 1234,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        314,
+        313,
+        315
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://yabu.me",
+      "connectMs": 2596,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        311,
+        408,
+        315
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://relay.angor.io",
+      "connectMs": 980,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        149,
+        357,
+        492
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://no.str.cr",
+      "connectMs": 940,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        386,
+        354,
+        358
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr-01.yakihonne.com",
+      "connectMs": 1071,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        375,
+        362,
+        420
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr.data.haus",
+      "connectMs": 654,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        2499,
+        1481,
+        459
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://soloco.nl",
+      "connectMs": 1520,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        3227,
+        2203,
+        1180
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://fanfares.nostr1.com",
+      "connectMs": 665,
+      "eose": true,
+      "accepted": 3,
+      "rejected": 0,
+      "delivered": 3,
+      "latencyMs": [
+        2081,
+        2470,
+        2901
+      ],
+      "notes": []
+    },
+    {
+      "url": "wss://nostr-pub.wellorder.net",
+      "connectMs": null,
+      "eose": false,
+      "accepted": 0,
+      "rejected": 0,
+      "delivered": 0,
+      "latencyMs": [],
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://nostr.chaima.info",
+      "connectMs": null,
+      "eose": false,
+      "accepted": 0,
+      "rejected": 0,
+      "delivered": 0,
+      "latencyMs": [],
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://relay.masize.com",
+      "connectMs": null,
+      "eose": false,
+      "accepted": 0,
+      "rejected": 0,
+      "delivered": 0,
+      "latencyMs": [],
+      "notes": [
+        "connect error"
+      ]
+    },
+    {
+      "url": "wss://relay.nostr.band",
+      "connectMs": null,
+      "eose": false,
+      "accepted": 0,
+      "rejected": 0,
+      "delivered": 0,
+      "latencyMs": [],
+      "notes": [
+        "connect error"
+      ]
+    }
+  ]
+}

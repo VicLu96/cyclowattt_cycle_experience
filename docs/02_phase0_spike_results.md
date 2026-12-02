@@ -1,0 +1,161 @@
+# Phase 0 spike results
+
+2026-12-02 · The code is in [`spikes/`](../spikes) (throwaway, not part of the app) and the raw numbers are in [`spikes/results/`](../spikes/results).
+
+## Summary
+
+| Spike | Status | Result | What changes in the plan |
+| --- | --- | --- | --- |
+| 1. Trainer | Not started | Waiting for your trainer model | — |
+| 2. Network | Partly done | Public Nostr relays work as meeting points: 32 of 36 relays passed our events, and a join on one PC took 2.7 s. The test from a phone on mobile data, with TURN, is still open | Default relay list; cap ICE gathering at about 1 s |
+| 3. Hidden host | Done, except the 6-minute run | Hidden or covered window: main-thread timers drop to 1 Hz. A dedicated Worker clock keeps 10 Hz | Every periodic loop (physics, rider state, host relay) runs on a Worker clock |
+| 4. Strava | Files ready | Two valid FIT files (with and without GPS) | Waiting for your upload |
+
+## 2. Network: meeting points on public Nostr relays
+
+### 2a. Relay check
+
+Script: `npm run relay-check`, run from this PC on 2026-12-02. It gives each relay two connections, a subscriber and a publisher. The publisher sends 3 encrypted ephemeral events of about 2.5 KB each (the size of a real offer), one second apart.
+
+- **32 of 36** relays accepted and delivered all 3 events. One of them (relay.ditto.pub) delivered each event twice; the client drops duplicates. None rejected the event kind or asked for authentication.
+- **4 relays** could not be reached at all: nostr-pub.wellorder.net, nostr.chaima.info, relay.masize.com and relay.nostr.band.
+- **Delivery time** from publish to receipt: median 179 ms across relays, from 20 ms (relay.guggero.org) to 375 ms for most relays. Three relays took 1.5–2.5 s.
+- **Connecting** took a median of 1.3 s per relay, and up to 2.6 s.
+- This matches how Trystero 0.27 does it: kind from a hash of the topic (20000–29999), and the topic in an `x` tag.
+
+**Default relay list** in the spike page: relay.damus.io, nos.lol, relay.primal.net, relay.snort.social, nostr.mom, relay.nostr.net. All are well-known operators, and all delivered 3/3.
+
+### 2b. Join between two tabs on this PC
+
+Page: `spikes/web/network.html`, served by `npm run dev`. The host and the rider ran in two tabs of the built-in browser, connected through the 6 default relays.
+
+| Step | Time after the rider opened the page |
+| --- | --- |
+| Host announcement received (via nos.lol) | 189 ms |
+| Offer ready (ICE gathering finished: 2 host + 2 srflx candidates) | 2,481 ms |
+| Answer received (via nostr.mom) | 2,680 ms |
+| Both data channels open | **2,711 ms** |
+
+- **Connection path:** host ↔ host candidates over UDP (same PC); ping over the `state` channel had a median of 3 ms (p95 11 ms).
+- **Where the time goes:** ICE gathering took about 2.3 s of the 2.7 s join. The relays themselves took well under 0.5 s.
+  - **Change:** stop gathering once a server-reflexive candidate has arrived plus ~300 ms, or after 1 s at most. That should bring a join down to under 1 s.
+- **Relay connects:** 3 of the 6 relays took 2.3 s to connect, but the first relay to connect was enough to find the host.
+
+### 2c. Reloads, and the reworked test page
+
+The test page now has three parts:
+
+- A **start screen** with two separate choices, *Host a ride* and *Join a ride*, each with its own short steps.
+- **Setup instructions** on the page itself.
+- A **coloured banner** that always shows the mode: grey "Not connected", blue "HOSTING a ride · code …", green "JOINING a ride · code …", amber when something went wrong.
+
+Each mode has its own checklist. The host sees meeting points → announced → riders, and a rider table. A rider sees meeting points → host found → connecting → connected, with join time, connection type and ping. The URLs are `?host=CODE` and `?join=CODE`.
+
+Testing reloads found a real bug:
+
+- **The bug.** When the host page reloaded, the rider had locked onto the old page's identity, and kept sending its offer to a host that no longer existed.
+- **The fixes:**
+  - A host keeps its identity across a reload of the same code (stored for that tab only).
+  - Each announcement carries the host page's start time, and a rider switches to a newer host page.
+  - A rider whose connection dropped rejoins as soon as the host announces itself again.
+- **Measured after the fixes:**
+  - Reloading both tabs: reconnected in 0.8 s.
+  - Reloading only the host: the rider rejoined by itself about 7.5 s later. Most of that is WebRTC noticing the dropped connection.
+- **For the real app:** the host's identity per ride code must survive a reload, and riders must follow the newest host announcement. Both now appear in plan section 5.5.
+
+**Wi-Fi mode (`npm run dev:lan`).** This serves the page over HTTPS on this PC's network address (port 5443, self-signed certificate), so a phone or second computer on the same Wi-Fi can join.
+
+- The PC's address changes with the network: it was 192.168.1.41 in the morning and 192.168.20.122 later the same day.
+- **How the link stays current:** both spike servers answer `/__cw/lan` with this PC's current addresses and whether the Wi-Fi server is running. The host page asks every 5 s and shows:
+  - a **Wi-Fi link** with a QR code (`https://<current address>:5443/network.html?join=CODE`), which updates by itself and warns "send riders the new link" when the address changes;
+  - **"Wi-Fi server not running"** with the current address while `npm run dev:lan` is off; the link appears by itself once it starts;
+  - a **"This computer" link** (localhost) for a second tab on the same PC.
+- The start screen shows the current Wi-Fi address too.
+- **Checked:**
+  - With the Wi-Fi server off, the page showed the "not running" state. After starting the server, the link and QR code appeared within 5 s without a reload.
+  - A simulated address change (to 10.0.0.57) updated the link and showed the warning.
+  - The host and rider views fit a 375 px phone screen.
+- **Not yet tried with a real phone.**
+
+### 2d. Still open: a phone on mobile data, with TURN
+
+This test needs two things from you:
+
+1. **A static host for the spike page,** so a phone outside your home network can open it. `npm run build` isn't set up yet; the page is plain static files.
+2. **A free Metered account.** The page has fields for the app name and API key; the key is stored only in that browser. A "force TURN relay" switch tests the relay path on purpose.
+
+What to record: join time, the connection path (`relay` vs `srflx`/`host`), ping, and which Metered quota applies.
+
+## 3. Hidden host
+
+Runner: `npm run hidden-host`. It launches the installed Chrome 157 with a fresh profile and opens the host and the rider in two separate windows on this PC. The host relays snapshots three ways at once:
+
+- `timer`: `setInterval(100 ms)` on the main thread
+- `msg`: on each incoming rider state, at most every 75 ms
+- `worker`: on each tick of a dedicated Worker's `setInterval(100 ms)`
+
+The rider counts what arrives in each mode. Each phase: 5 s to settle, then 30 s of measurement.
+
+**Baseline** (Chrome's occlusion tracking switched off, so a window counts as hidden only when minimized):
+
+| Host window | Host visibility | Host main-thread timer | Worker tick | Rider receives: timer / msg / worker | Largest gap: timer / msg / worker |
+| --- | --- | --- | --- | --- | --- |
+| Visible | visible | 10 Hz | 10 Hz | 10 / 10 / 10 Hz | 112 / 115 / 114 ms |
+| Minimized | **hidden** | **1 Hz** | 10 Hz | **1** / 9.9 / 9.9 Hz | **1,068** / 181 / 189 ms |
+| Covered | visible (tracking off) | 10 Hz | 10 Hz | 10 / 10 / 10 Hz | 113 / 114 / 111 ms |
+
+**Default Chrome, with both windows behind the Claude app:**
+
+- Windows treats a fully covered Chrome window as hidden. Both test windows opened behind the app window, so both counted as hidden in every phase.
+- Main-thread timers ran at 1 Hz in both the host and the rider.
+- The Worker-driven relay still delivered 10 Hz, with the largest gap 147 ms.
+- So a rider whose window is covered also drops to 1 Hz, unless their own loop runs on a Worker clock too.
+
+**Long hidden phase (6 minutes minimized, to check the stricter throttling that starts after 5 minutes): not measured yet.**
+
+- The first attempt lost its Chrome windows during the 6-minute phase, and the runner then waited forever.
+- The runner now fails within 30 s when Chrome goes away, and saves results after every phase.
+- To rerun, leaving the two test windows open for about 8 minutes:
+
+```
+npm run hidden-host -- --long
+```
+
+### What this changes
+
+1. **One Worker clock for everything periodic.** This covers the host relay, the rider's physics step and the rider's state messages. A dedicated Worker's timer is not throttled in a hidden page, and messages from it arrive on the main thread on time. A message-driven relay also works, but only as long as the riders keep sending at 10 Hz, so the Worker clock is the simpler single source.
+2. **If a message-driven relay is used, the threshold is 75 ms, not 100 ms.** States arrive every ~100 ms with jitter, and a 100 ms threshold skipped every other one (5.9 Hz in the first run).
+3. **Covered counts as hidden on Windows**, not just minimized. The lobby can't rely on the host keeping the window in front, which is fine now that the relay doesn't depend on it.
+4. **Tests that measure visibility can't use Playwright as-is.**
+   - Playwright starts Chrome with throttling switched off.
+   - It also enables focus emulation on every page, which keeps pages "visible" even when minimized. The first run was invalid for that reason.
+   - The runner now drives Chrome over the raw DevTools protocol. Phase 2's multi-rider tests must do the same for any timing measurement.
+
+## 4. Strava
+
+Script: `npm run make-fit` (and `-- --no-gps`); checked with `npm run check-fit` using `fit-file-parser` (MIT, strict CRC check).
+
+- **Encoder:** `@markw65/fit-file-writer` (MIT) works.
+- **Garmin SDK dropped:** Garmin's own SDK makes whoever uses it agree to Garmin's licence terms, so it was removed. That decision is yours to make, not mine.
+- **Ride simulation:** the test ride uses the plan's physics model: 20 minutes at ~210 W on a synthetic 8 km loop with a 60 m hill (not on a real road). Result: 10.4 km at 31.3 km/h.
+- **Both files decode cleanly:** sport `cycling`, sub-sport `virtual_activity`, manufacturer `development`, 1,200 records with power, cadence and heart rate, plus lap, session and activity messages.
+
+| File | GPS |
+| --- | --- |
+| `spikes/strava-fit/out/cyclowattt-spike-gps.fit` | yes (synthetic loop in central Switzerland) |
+| `spikes/strava-fit/out/cyclowattt-spike-nogps.fit` | no |
+
+**What you need to do:**
+
+1. Upload both files at strava.com → Upload activity → File.
+2. Set visibility to **Only you**.
+3. Note for each upload: the activity type Strava shows (Virtual Ride or Ride), whether power, cadence and HR appear, and whether the map shows.
+4. Delete both activities afterwards.
+
+**To test segment matching**, make a file from one of your own GPX exports of a road with segments, then check whether segments show up on the uploaded activity:
+
+```
+npm run make-fit -- --gpx path\to\your-ride.gpx
+```
+
+The start time defaults to yesterday 03:00 UTC, so it can't collide with a real activity.

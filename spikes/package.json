@@ -1,0 +1,26 @@
+{
+  "name": "cyclowattt-spikes",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway Phase 0 risk spikes for CycloWattt. Not part of the app.",
+  "scripts": {
+    "dev": "vite --config vite.local.config.js",
+    "dev:lan": "vite --config vite.lan.config.js",
+    "build": "vite build --config vite.pages.config.js",
+    "preview": "vite preview --config vite.pages.config.js",
+    "relay-check": "node network/relay-check.mjs",
+    "hidden-host": "node hidden-host/run.mjs",
+    "make-fit": "node strava-fit/make-fit.mjs",
+    "check-fit": "node strava-fit/check-fit.mjs"
+  },
+  "dependencies": {
+    "nostr-tools": "2.26.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@markw65/fit-file-writer": "0.2.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "fit-file-parser": "^6.2.10",
+    "vite": "8.4.1"
+  }
+}

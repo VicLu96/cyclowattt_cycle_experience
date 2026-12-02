@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-02T07:51:15.234Z",
+  "chrome": "Chrome/157.0.8103.79",
+  "flags": [
+    "--disable-backgrounding-occluded-windows"
+  ],
+  "phaseSeconds": 30,
+  "phases": [
+    {
+      "name": "visible",
+      "host": {
+        "role": "host",
+        "visibility": "visible",
+        "seconds": 30,
+        "timerHz": 10.03,
+        "workerHz": 10,
+        "statesInHz": 10,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "visible",
+        "seconds": 30,
+        "timer": {
+          "hz": 10,
+          "medianMs": 95,
+          "p95Ms": 110,
+          "maxGapMs": 112
+        },
+        "msg": {
+          "hz": 9.96,
+          "medianMs": 95,
+          "p95Ms": 110,
+          "maxGapMs": 115
+        },
+        "worker": {
+          "hz": 9.96,
+          "medianMs": 95,
+          "p95Ms": 110,
+          "maxGapMs": 114
+        }
+      }
+    },
+    {
+      "name": "minimized",
+      "host": {
+        "role": "host",
+        "visibility": "hidden",
+        "seconds": 30,
+        "timerHz": 1,
+        "workerHz": 9.96,
+        "statesInHz": 9.99,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "visible",
+        "seconds": 30,
+        "timer": {
+          "hz": 0.97,
+          "medianMs": 998,
+          "p95Ms": 1011,
+          "maxGapMs": 1068
+        },
+        "msg": {
+          "hz": 9.93,
+          "medianMs": 95,
+          "p95Ms": 114,
+          "maxGapMs": 181
+        },
+        "worker": {
+          "hz": 9.93,
+          "medianMs": 97,
+          "p95Ms": 113,
+          "maxGapMs": 189
+        }
+      }
+    },
+    {
+      "name": "covered",
+      "host": {
+        "role": "host",
+        "visibility": "visible",
+        "seconds": 30,
+        "timerHz": 10.03,
+        "workerHz": 10,
+        "statesInHz": 10,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "visible",
+        "seconds": 30,
+        "timer": {
+          "hz": 9.96,
+          "medianMs": 95,
+          "p95Ms": 111,
+          "maxGapMs": 113
+        },
+        "msg": {
+          "hz": 9.96,
+          "medianMs": 95,
+          "p95Ms": 111,
+          "maxGapMs": 114
+        },
+        "worker": {
+          "hz": 9.96,
+          "medianMs": 95,
+          "p95Ms": 110,
+          "maxGapMs": 111
+        }
+      }
+    }
+  ]
+}

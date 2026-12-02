@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-02T07:45:36.506Z",
+  "chrome": "157.0.8103.79",
+  "phaseSeconds": 30,
+  "phases": [
+    {
+      "name": "visible",
+      "host": {
+        "role": "host",
+        "visibility": "visible",
+        "seconds": 30,
+        "timerHz": 10,
+        "workerHz": 10,
+        "statesInHz": 10,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "visible",
+        "seconds": 30,
+        "timer": {
+          "hz": 9.96,
+          "medianMs": 96,
+          "p95Ms": 111,
+          "maxGapMs": 113
+        },
+        "msg": {
+          "hz": 5.9,
+          "medianMs": 189,
+          "p95Ms": 204,
+          "maxGapMs": 210
+        },
+        "worker": {
+          "hz": 9.96,
+          "medianMs": 96,
+          "p95Ms": 110,
+          "maxGapMs": 132
+        }
+      }
+    },
+    {
+      "name": "minimized",
+      "host": {
+        "role": "host",
+        "visibility": "visible",
+        "seconds": 30,
+        "timerHz": 10,
+        "workerHz": 10.03,
+        "statesInHz": 10,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "visible",
+        "seconds": 30,
+        "timer": {
+          "hz": 9.96,
+          "medianMs": 96,
+          "p95Ms": 112,
+          "maxGapMs": 138
+        },
+        "msg": {
+          "hz": 5.76,
+          "medianMs": 192,
+          "p95Ms": 206,
+          "maxGapMs": 226
+        },
+        "worker": {
+          "hz": 10,
+          "medianMs": 97,
+          "p95Ms": 116,
+          "maxGapMs": 145
+        }
+      }
+    },
+    {
+      "name": "covered",
+      "host": {
+        "role": "host",
+        "visibility": "visible",
+        "seconds": 30,
+        "timerHz": 10,
+        "workerHz": 10,
+        "statesInHz": 10,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "visible",
+        "seconds": 30,
+        "timer": {
+          "hz": 9.96,
+          "medianMs": 96,
+          "p95Ms": 114,
+          "maxGapMs": 134
+        },
+        "msg": {
+          "hz": 5.76,
+          "medianMs": 191,
+          "p95Ms": 207,
+          "maxGapMs": 222
+        },
+        "worker": {
+          "hz": 9.96,
+          "medianMs": 97,
+          "p95Ms": 113,
+          "maxGapMs": 137
+        }
+      }
+    }
+  ]
+}

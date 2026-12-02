@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-02T07:48:52.661Z",
+  "chrome": "Chrome/157.0.8103.79",
+  "phaseSeconds": 30,
+  "phases": [
+    {
+      "name": "visible",
+      "host": {
+        "role": "host",
+        "visibility": "hidden",
+        "seconds": 30,
+        "timerHz": 1,
+        "workerHz": 10.03,
+        "statesInHz": 1.03,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "hidden",
+        "seconds": 30,
+        "timer": {
+          "hz": 0.97,
+          "medianMs": 998,
+          "p95Ms": 1012,
+          "maxGapMs": 1019
+        },
+        "msg": {
+          "hz": 1,
+          "medianMs": 998,
+          "p95Ms": 1013,
+          "maxGapMs": 1018
+        },
+        "worker": {
+          "hz": 9.99,
+          "medianMs": 97,
+          "p95Ms": 119,
+          "maxGapMs": 147
+        }
+      }
+    },
+    {
+      "name": "minimized",
+      "host": {
+        "role": "host",
+        "visibility": "hidden",
+        "seconds": 30,
+        "timerHz": 1,
+        "workerHz": 10,
+        "statesInHz": 1,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "hidden",
+        "seconds": 30,
+        "timer": {
+          "hz": 0.97,
+          "medianMs": 998,
+          "p95Ms": 1013,
+          "maxGapMs": 1014
+        },
+        "msg": {
+          "hz": 0.97,
+          "medianMs": 998,
+          "p95Ms": 1012,
+          "maxGapMs": 1014
+        },
+        "worker": {
+          "hz": 9.96,
+          "medianMs": 96,
+          "p95Ms": 116,
+          "maxGapMs": 130
+        }
+      }
+    },
+    {
+      "name": "covered",
+      "host": {
+        "role": "host",
+        "visibility": "hidden",
+        "seconds": 30,
+        "timerHz": 1,
+        "workerHz": 10.03,
+        "statesInHz": 1,
+        "visibilityChanges": []
+      },
+      "rider": {
+        "role": "rider",
+        "visibility": "hidden",
+        "seconds": 30,
+        "timer": {
+          "hz": 0.97,
+          "medianMs": 998,
+          "p95Ms": 1012,
+          "maxGapMs": 1020
+        },
+        "msg": {
+          "hz": 0.97,
+          "medianMs": 999,
+          "p95Ms": 1012,
+          "maxGapMs": 1020
+        },
+        "worker": {
+          "hz": 9.99,
+          "medianMs": 97,
+          "p95Ms": 114,
+          "maxGapMs": 127
+        }
+      }
+    }
+  ]
+}
