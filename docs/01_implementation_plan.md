@@ -323,6 +323,8 @@ Foundation: git repo, Vite app, ESLint/Prettier, Vitest, CI build, preview deplo
 
 ### Phase 3 — Worlds
 
+Detailed plan, narrowed to one circuit with a demo viewer: [03_ride_graphics_plan.md](03_ride_graphics_plan.md).
+
 - DEM elevation for routes without elevation.
 - Offline preprocessing script per route producing static assets: terrain mesh, road ribbon, OSM buildings and trees (OSM2World or an own generator). Riders never call external APIs during a ride.
 - Swiss pass showcase from swisstopo swissALTI3D (terrain) and SWISSIMAGE (textures).
@@ -428,6 +430,7 @@ The Phase 0 spikes settle these.
 | 2026-12-02 | Rideouts: hosts plan and publish a rideout (name, description, now or later, published or private); anyone opening the app sees published rideouts and joins from the list or with a code | Published listings are stored Nostr events (NIP-78, kind 30078) with expiration; cancelling publishes a "cancelled" version instead of deleting (see results 2d). Built in the spike pages for now; moves into the real app with Phase 2 |
 | 2026-12-02 | First ride built in the prototype: join step, power source (FTMS, Cycling Power, simulated), host start with countdown, physics with drafting, results. The FIT export is deferred | Plain graphics on purpose: the step-by-step experience first, visuals later. The FIT export is planned in section 13 |
 | 2026-12-02 | The ride graphics will carry CycloWattt advertising along the road | Planned with the visuals (section 13.2). Own brand only; no ad network, no tracking |
+| 2026-12-02 | Ride graphics planned in detail ([03](03_ride_graphics_plan.md)): one circuit first (Ägerisee loop proposed), an offline pipeline from swisstopo + OSM to a static circuit pack, a demo viewer first, then the ride integration | Proposed: plain Three.js modules bundled by Vite for the world view, instead of react-three-fiber (§5.9), since the prototype is plain JavaScript and golden-hour-ride shows it's enough. Circuit and look still to confirm |
 
 ## 13. Backlog: planned for later
 
@@ -475,7 +478,7 @@ Goal: when riders ride along the street in the ride view, CycloWattt advertising
   - banners as instanced flat meshes placed from the route samples (distance + side + offset)
   - hidden beyond ~400 m (level of detail), so 20 riders and many boards stay smooth on a laptop
 - **Video mode** (Phase 4, real footage): banners can't be placed into a recorded video convincingly, so there it's only a logo in a corner of the HUD.
-- **Needs first:** a CycloWattt logo and colour palette. Either you provide one, or one gets designed as part of this item. Logo files go into the repository as SVG.
+- **Logo:** the CYCLOWATT wordmark was provided on 2026-12-02, white on transparent and white on black: see [`brand/`](../brand). Still wanted: an SVG version and the brand colours. The detailed placement and rendering are in [03_ride_graphics_plan.md §6.8](03_ride_graphics_plan.md#68-cyclowatt-branding-plan-section-132).
 - **Checks:** the boards appear on all four built-in routes and on a GPX route; none in bends; frame rate stays the same with boards on and off.
 - **Size:** medium, about two sessions once the 3D road exists (plus the logo work).
 
