@@ -327,6 +327,7 @@ Foundation: git repo, Vite app, ESLint/Prettier, Vitest, CI build, preview deplo
 - Offline preprocessing script per route producing static assets: terrain mesh, road ribbon, OSM buildings and trees (OSM2World or an own generator). Riders never call external APIs during a ride.
 - Swiss pass showcase from swisstopo swissALTI3D (terrain) and SWISSIMAGE (textures).
 - Low-poly riders, camera modes, level of detail.
+- CycloWattt advertising along the road: banners, a start/finish arch, flags at the climbs (section 13.2).
 
 ### Phase 4 — Extras
 
@@ -426,6 +427,7 @@ The Phase 0 spikes settle these.
 | 2026-12-02 | Code on GitHub as a public repository (VicLu96/cyclowattt_cycle_experience) with the whole project; the web pages are published on GitHub Pages by a GitHub Actions workflow | Answers open questions 3 and 4 (hosting, repository). Licence still open |
 | 2026-12-02 | Rideouts: hosts plan and publish a rideout (name, description, now or later, published or private); anyone opening the app sees published rideouts and joins from the list or with a code | Published listings are stored Nostr events (NIP-78, kind 30078) with expiration; cancelling publishes a "cancelled" version instead of deleting (see results 2d). Built in the spike pages for now; moves into the real app with Phase 2 |
 | 2026-12-02 | First ride built in the prototype: join step, power source (FTMS, Cycling Power, simulated), host start with countdown, physics with drafting, results. The FIT export is deferred | Plain graphics on purpose: the step-by-step experience first, visuals later. The FIT export is planned in section 13 |
+| 2026-12-02 | The ride graphics will carry CycloWattt advertising along the road | Planned with the visuals (section 13.2). Own brand only; no ad network, no tracking |
 
 ## 13. Backlog: planned for later
 
@@ -455,11 +457,33 @@ Goal: every rider, host included, can download their own ride as a FIT file at t
   - That upload also finishes the open Phase 0 Strava spike (section 4 of the results), so upload the two spike files first, or together with it.
 - **Size:** small, about one working session.
 
-### 13.2 Other open items
+### 13.2 CycloWattt advertising along the road (with the visuals)
+
+Goal: when riders ride along the street in the ride view, CycloWattt advertising stands at the roadside, as at a real race: the brand is visible all the time without getting in the way.
+
+- **What stands where.** Placement is generated from the route itself, so every route gets it automatically and every rider sees the same thing in the same place:
+  - **Start and finish:** an inflatable arch with the CycloWattt logo, plus fences with banners on the last 200 m.
+  - **Along the road:** low banners and fences every 300–500 m, alternating left and right, a few metres off the road edge.
+  - **Climbs:** flags and a banner at the foot and the top of each climb (found from the grade profile), for example "CycloWattt · 1.2 km at 6 %".
+  - **Distance boards:** "5 km to go", "1 km to go" in CycloWattt colours.
+  - **No boards** in sharp bends or where they would hide the road ahead (checked against the route's heading change).
+- **Content:** own brand only: the CycloWattt logo, colours and short slogans (placeholders for now, for example "Ride together"; the final wording is yours). No ad network, no tracking, nothing loaded from other sites, in line with the no-server setup.
+  - **Later option:** the host can put the rideout's name or a club name on the start arch. Free text from a host is shown as text on the banner, never as a link or image from elsewhere.
+- **Before the visuals exist:** the current plain view gets the logo on the start/finish lines in the route profile and a small mark on the results screen. Cheap, and it shows the brand from day one.
+- **How it's built** (Phase 3, react-three-fiber):
+  - one texture atlas with the logo and slogans
+  - banners as instanced flat meshes placed from the route samples (distance + side + offset)
+  - hidden beyond ~400 m (level of detail), so 20 riders and many boards stay smooth on a laptop
+- **Video mode** (Phase 4, real footage): banners can't be placed into a recorded video convincingly, so there it's only a logo in a corner of the HUD.
+- **Needs first:** a CycloWattt logo and colour palette. Either you provide one, or one gets designed as part of this item. Logo files go into the repository as SVG.
+- **Checks:** the boards appear on all four built-in routes and on a GPX route; none in bends; frame rate stays the same with boards on and off.
+- **Size:** medium, about two sessions once the 3D road exists (plus the logo work).
+
+### 13.3 Other open items
 
 - **Real trainer:** connect your trainer and a power meter. This needs your trainer model (FTMS or FE-C), plus a check of the FTMS grade feel and of reconnecting after a dropout.
 - **Phone on mobile data:** a rider on mobile data joins a host on Wi-Fi, with a Metered TURN key if needed.
 - **Host reload mid-ride:** the ride should resume instead of falling back to the lobby. The host keeps the start time and the riders' states in sessionStorage.
 - **6-minute hidden-host rerun:** `npm run hidden-host -- --long`.
-- **Visuals:** the 3D/2D ride view (Phase 3), once the step-by-step experience is settled.
+- **Visuals:** the 3D/2D ride view (Phase 3), once the step-by-step experience is settled. The CycloWattt advertising (13.2) comes with it.
 - **Licence:** the repository has none yet.
