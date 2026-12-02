@@ -17,7 +17,7 @@ import { fromUrl } from 'geotiff';
 import { toLV95, toWGS84 } from './lv95.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const id = process.argv[2] ?? 'aegerisee';
+const id = process.argv[2] ?? 'raten';
 const cfg = JSON.parse(readFileSync(join(here, `${id}.json`), 'utf8'));
 const CACHE = join(here, '.cache', id);
 const OUT = join(here, '..', '..', 'web', 'public', 'circuits', id);

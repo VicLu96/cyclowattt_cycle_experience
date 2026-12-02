@@ -5,14 +5,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const id = process.argv[2] ?? 'aegerisee';
+const id = process.argv[2] ?? 'raten';
 const p = JSON.parse(readFileSync(join(here, '..', '..', 'web', 'public', 'circuits', id, 'circuit.json'), 'utf8'));
 const { x, z, y } = p.route;
 const n = x.length;
 const every = 10; // ~50 m
 const coords = [];
 for (let k = 0; k <= n; k += every) coords.push([x[k % n] + p.origin.E, p.origin.N - z[k % n]]);
-const query = new URLSearchParams({ sr: '2056', nb_points: String(Math.round(p.length / 5)), distinct_points: 'true' });
+const query = new URLSearchParams({ sr: '2056', nb_points: String(Math.min(4999, Math.round(p.length / 5))), distinct_points: 'true' });
 const res = await fetch(`https://api3.geo.admin.ch/rest/services/profile.json?${query}`, {
   method: 'POST',
   body: JSON.stringify({ type: 'LineString', coordinates: coords }),

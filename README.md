@@ -4,7 +4,7 @@ A self-hosted group ride for indoor cycling, in the spirit of Zwift. One rider h
 
 **Open the app:** https://viclu96.github.io/cyclowattt_cycle_experience/. Use Chrome or Edge; nothing to install.
 
-**3D viewer (preview):** https://viclu96.github.io/cyclowattt_cycle_experience/viewer.html shows the ride graphics without a bike (milestone M0: a test route; the real Ägerisee loop comes in M1).
+**3D viewer (preview):** https://viclu96.github.io/cyclowattt_cycle_experience/viewer.html shows the ride graphics without a bike: the Raten loop (28.7 km, from Lake Ägeri over the Raten pass) on real swisstopo terrain, with CYCLOWATT arches and boards; the Ägerisee loop as a second circuit.
 
 - **Plan a rideout:** name, description, now or later. Publish it in the list or keep it private.
 - **Join:** pick a published rideout from the list, or use a friend's code or link. Enter your name and press **Join rideout**.

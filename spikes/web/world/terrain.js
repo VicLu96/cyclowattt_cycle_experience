@@ -103,11 +103,92 @@ export function terrainField(path, margin, base = null) {
   return { sample, roughDist: (x, z) => bilinear(dist, x, z) };
 }
 
+// ---- chunks with level of detail -----------------------------------------------------------------
+// Every chunk is a (per+1)² grid of vertices plus a skirt along its four edges that hangs 20 m down: it hides the
+// cracks between neighbouring chunks drawn at different detail. The index buffers for each detail level (every
+// vertex, every 2nd, every 4th) are shared by all chunks of the same size.
+const LOD_STEPS = [1, 2, 4];
+const SKIRT = 20;
+const lodCache = new Map();
+const edgeVertex = (V, e, t) => (e === 0 ? t : e === 1 ? (V - 1) * V + t : e === 2 ? t * V : t * V + V - 1); // top, bottom, left, right
+
+function lodIndices(per) {
+  if (lodCache.has(per)) return lodCache.get(per);
+  const V = per + 1;
+  const base = V * V;
+  const levels = LOD_STEPS.map((s) => {
+    const idx = [];
+    for (let j = 0; j < per; j += s)
+      for (let i = 0; i < per; i += s) {
+        const a = j * V + i;
+        const c = (j + s) * V + i;
+        idx.push(a, c, a + s, c, c + s, a + s);
+      }
+    for (let e = 0; e < 4; e++)
+      for (let t = 0; t < per; t += s) {
+        const g0 = edgeVertex(V, e, t);
+        const g1 = edgeVertex(V, e, t + s);
+        const k0 = base + e * V + t;
+        const k1 = base + e * V + t + s;
+        idx.push(g0, k0, g1, g1, k0, k1, g0, g1, k0, g1, k1, k0); // both windings: skirts show from either side
+      }
+    return { attr: new THREE.BufferAttribute(new Uint32Array(idx), 1), triangles: idx.length / 3 };
+  });
+  lodCache.set(per, levels);
+  return levels;
+}
+
+/** A chunk's geometry from its (per+1)² positions, normals and colours, with the skirt vertices appended. */
+function chunkGeometry(V, pos, nrm, clr) {
+  const n = V * V;
+  const P = new Float32Array((n + 4 * V) * 3);
+  const N = new Float32Array((n + 4 * V) * 3);
+  const C = new Float32Array((n + 4 * V) * 3);
+  P.set(pos);
+  N.set(nrm);
+  C.set(clr);
+  for (let e = 0; e < 4; e++)
+    for (let t = 0; t < V; t++) {
+      const g = edgeVertex(V, e, t) * 3;
+      const k = (n + e * V + t) * 3;
+      P[k] = pos[g];
+      P[k + 1] = pos[g + 1] - SKIRT;
+      P[k + 2] = pos[g + 2];
+      N.set(nrm.subarray(g, g + 3), k);
+      C.set(clr.subarray(g, g + 3), k);
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/** Picks each chunk's detail level from its distance to the camera. */
+function lodUpdater(chunks, lods, near, far) {
+  return (cam) => {
+    let tris = 0;
+    for (const c of chunks) {
+      const d = Math.max(0, Math.hypot(cam.x - c.cx, cam.z - c.cz) - c.r);
+      const level = d < near ? 0 : d < far ? 1 : 2;
+      if (level !== c.level) {
+        c.level = level;
+        c.mesh.geometry.setIndex(lods[level].attr);
+      }
+      tris += lods[level].triangles;
+    }
+    return tris;
+  };
+}
+
 /**
- * Builds the terrain chunks around the path and adds them to the scene. Returns { group, heightAt(x, z), stats }.
+ * Builds the terrain chunks around the path and adds them to the scene.
+ * Returns { group, heightAt(x, z), update(cameraPosition), stats }.
  * cell: grid spacing (m); chunk: chunk size (m); margin: how far the land reaches from the road (m).
  * With a circuit pack: base(x, z) gives the real ground, area { minX, maxX, minZ, maxZ } the land to cover,
  * isWater(x, z) marks the lake bed (coloured as such), floorY the height of the far ground under everything.
+ * Detail: full grid within ~1.5 km of the camera, every 2nd vertex to ~3.5 km, every 4th beyond.
  */
 export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 1500, base = null, area = null, isWater = null, floorY = null } = {}) {
   const field = terrainField(path, area ? 200 : margin, base);
@@ -117,8 +198,10 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
   const cx1 = Math.floor((ext.maxX - 1) / chunk);
   const cz0 = Math.floor(ext.minZ / chunk);
   const cz1 = Math.floor((ext.maxZ - 1) / chunk);
-  const per = Math.round(chunk / cell); // cells per chunk side
+  const per = Math.round(chunk / cell); // cells per chunk side (divisible by 4)
   const W = per + 3; // vertices incl. a one-cell border on each side, for seamless normals
+  const V = per + 1;
+  const lods = lodIndices(per);
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
   const s = { h: 0, d: 0 };
@@ -128,8 +211,7 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
   const rock = new THREE.Color(0x8a8070);
   const verge = new THREE.Color(0x6f8a3c);
   const col = new THREE.Color();
-  let chunks = 0;
-  let verts = 0;
+  const chunks = [];
   let minH = Infinity;
 
   for (let cz = cz0; cz <= cz1; cz++)
@@ -146,7 +228,6 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
           H[j * W + i] = s.h;
           D[j * W + i] = s.d;
         }
-      const V = per + 1;
       const pos = new Float32Array(V * V * 3);
       const nrm = new Float32Array(V * V * 3);
       const clr = new Float32Array(V * V * 3);
@@ -160,7 +241,6 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
           const z = oz + j * cell;
           pos.set([x, h, z], k * 3);
           minH = Math.min(minH, h);
-          // Normal from neighbours (one cell each way).
           const hl = H[gj * W + gi - 1];
           const hr = H[gj * W + gi + 1];
           const hu = H[(gj - 1) * W + gi];
@@ -181,25 +261,12 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
           if (isWater && isWater(x, z)) col.setRGB(0.32, 0.3, 0.22);
           clr.set([col.r, col.g, col.b], k * 3);
         }
-      const idx = new Uint32Array(per * per * 6);
-      for (let j = 0, q = 0; j < per; j++)
-        for (let i = 0; i < per; i++) {
-          const a = j * V + i;
-          const c = a + V;
-          idx.set([a, c, a + 1, c, c + 1, a + 1], q);
-          q += 6;
-        }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(clr, 3));
-      geo.setIndex(new THREE.BufferAttribute(idx, 1));
-      geo.computeBoundingSphere();
+      const geo = chunkGeometry(V, pos, nrm, clr);
+      geo.setIndex(lods[0].attr);
       const mesh = new THREE.Mesh(geo, material);
       mesh.receiveShadow = true;
       group.add(mesh);
-      chunks++;
-      verts += V * V;
+      chunks.push({ mesh, cx: ox + chunk / 2, cz: oz + chunk / 2, r: chunk * 0.6, level: 0 });
     }
 
   // Far ground under everything, so the edge of the land never shows against the sky (the fog hides the join).
@@ -210,80 +277,80 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
   return {
     group,
     heightAt: (x, z) => field.sample(x, z, s).h,
-    stats: { chunks, vertices: verts },
+    update: lodUpdater(chunks, lods, 1500, 3500),
+    stats: { chunks: chunks.length, vertices: chunks.length * V * V },
   };
 }
 
 /**
- * The far ring (plan 03, §6.3): one mesh from a coarse grid out to the horizon, with a hole where the detailed
- * terrain is. Large flat areas (lakes in the terrain model) are coloured as water.
+ * The far ring (plan 03, §6.3): chunks of a coarse grid out to the horizon (40 m, then 80 m and 160 m further
+ * away). Chunks entirely under the detailed terrain are left out; the ring sinks 4 m where it meets the detailed
+ * terrain and 30 m below it. Large flat areas (lakes in the terrain model) are coloured as water.
  */
 export function buildFarTerrain(scene, grid, hole) {
   const { nx, nz, x0, z0, cell, h } = grid;
+  const per = 64;
+  const V = per + 1;
+  const lods = lodIndices(per);
   const H = (i, j) => h[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
-  const pos = new Float32Array(nx * nz * 3);
-  const nrm = new Float32Array(nx * nz * 3);
-  const clr = new Float32Array(nx * nz * 3);
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const grass = new THREE.Color(0x587a36);
   const forest = new THREE.Color(0x34502a);
   const rock = new THREE.Color(0x8b857a);
   const snow = new THREE.Color(0xf2f4f7);
   const water = new THREE.Color(0x3d6680);
   const col = new THREE.Color();
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      const k = j * nx + i;
-      const x = x0 + i * cell;
-      const z = z0 + j * cell;
-      const y = H(i, j);
-      const hl = H(i - 1, j);
-      const hr = H(i + 1, j);
-      const hu = H(i, j - 1);
-      const hd = H(i, j + 1);
-      pos.set([x, y, z], k * 3);
-      const nX = hl - hr;
-      const nZ = hu - hd;
-      const nY = 2 * cell;
-      const L = Math.hypot(nX, nY, nZ);
-      nrm.set([nX / L, nY / L, nZ / L], k * 3);
-      const flat = Math.max(Math.abs(hl - y), Math.abs(hr - y), Math.abs(hu - y), Math.abs(hd - y)) < 0.05;
-      if (flat) col.copy(water);
-      else {
-        col.copy(grass).lerp(forest, smooth(0.45, 0.65, fbm(x / 900 + 2, z / 900 + 5, 3)));
-        col.lerp(rock, smooth(0.82, 0.62, nY / L));
-        col.lerp(snow, smooth(1900, 2300, y));
-      }
-      clr.set([col.r, col.g, col.b], k * 3);
+  const group = new THREE.Group();
+  const chunks = [];
+  const inside = (x, z, m) => x > hole.minX + m && x < hole.maxX - m && z > hole.minZ + m && z < hole.maxZ - m;
+  for (let cj = 0; cj * per < nz - 1; cj++)
+    for (let ci = 0; ci * per < nx - 1; ci++) {
+      const i0 = ci * per;
+      const j0 = cj * per;
+      const xa = x0 + i0 * cell;
+      const za = z0 + j0 * cell;
+      const xb = x0 + Math.min(nx - 1, i0 + per) * cell;
+      const zb = z0 + Math.min(nz - 1, j0 + per) * cell;
+      if (inside(xa, za, cell) && inside(xb, zb, cell) && inside(xa, zb, cell) && inside(xb, za, cell)) continue;
+      const pos = new Float32Array(V * V * 3);
+      const nrm = new Float32Array(V * V * 3);
+      const clr = new Float32Array(V * V * 3);
+      for (let j = 0; j < V; j++)
+        for (let i = 0; i < V; i++) {
+          const gi = Math.min(nx - 1, i0 + i);
+          const gj = Math.min(nz - 1, j0 + j);
+          const k = j * V + i;
+          const x = x0 + gi * cell;
+          const z = z0 + gj * cell;
+          const y = H(gi, gj);
+          const hl = H(gi - 1, gj);
+          const hr = H(gi + 1, gj);
+          const hu = H(gi, gj - 1);
+          const hd = H(gi, gj + 1);
+          const drop = inside(x, z, 2 * cell) ? 30 : inside(x, z, -cell) ? 4 : 0;
+          pos.set([x, y - drop, z], k * 3);
+          const nX = hl - hr;
+          const nZ = hu - hd;
+          const nY = 2 * cell;
+          const L = Math.hypot(nX, nY, nZ);
+          nrm.set([nX / L, nY / L, nZ / L], k * 3);
+          const flat = Math.max(Math.abs(hl - y), Math.abs(hr - y), Math.abs(hu - y), Math.abs(hd - y)) < 0.05;
+          if (flat) col.copy(water);
+          else {
+            col.copy(grass).lerp(forest, smooth(0.45, 0.65, fbm(x / 900 + 2, z / 900 + 5, 3)));
+            col.lerp(rock, smooth(0.82, 0.62, nY / L));
+            col.lerp(snow, smooth(1900, 2300, y));
+          }
+          clr.set([col.r, col.g, col.b], k * 3);
+        }
+      const geo = chunkGeometry(V, pos, nrm, clr);
+      geo.setIndex(lods[0].attr);
+      const mesh = new THREE.Mesh(geo, material);
+      group.add(mesh);
+      chunks.push({ mesh, cx: (xa + xb) / 2, cz: (za + zb) / 2, r: per * cell * 0.6, level: 0 });
     }
-  const inHole = (i, j) => {
-    const x = x0 + i * cell;
-    const z = z0 + j * cell;
-    return x > hole.minX + cell && x < hole.maxX - cell && z > hole.minZ + cell && z < hole.maxZ - cell;
-  };
-  const idx = [];
-  for (let j = 0; j < nz - 1; j++)
-    for (let i = 0; i < nx - 1; i++) {
-      if (inHole(i, j) && inHole(i + 1, j) && inHole(i, j + 1) && inHole(i + 1, j + 1)) continue;
-      const a = j * nx + i;
-      const c = a + nx;
-      idx.push(a, c, a + 1, c, c + 1, a + 1);
-    }
-  // Lower the ring a little where it runs under the detailed terrain, so the detailed one always wins.
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      const x = x0 + i * cell;
-      const z = z0 + j * cell;
-      if (x > hole.minX - cell && x < hole.maxX + cell && z > hole.minZ - cell && z < hole.maxZ + cell) pos[(j * nx + i) * 3 + 1] -= 4;
-    }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(clr, 3));
-  geo.setIndex(idx);
-  geo.computeBoundingSphere();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-  scene.add(mesh);
-  return { mesh, triangles: idx.length / 3 };
+  scene.add(group);
+  return { group, update: lodUpdater(chunks, lods, 5000, 11000), chunks: chunks.length };
 }
 
 /** The lake: flat water at its level over the lake cells of the detailed grid (merged into row runs). */

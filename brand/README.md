@@ -8,3 +8,5 @@
 Provided on 2026-12-02. They are used for the advertising along the road in the ride graphics (plan section 13.2 and [docs/03_ride_graphics_plan.md](../docs/03_ride_graphics_plan.md)).
 
 Still wanted: an SVG version (stays sharp on a 10 m start arch seen up close) and the brand colours.
+
+Copies served to the web pages: `spikes/web/public/brand/`. First use: the arches and roadside boards in the 3D viewer (`spikes/web/world/branding.js`).

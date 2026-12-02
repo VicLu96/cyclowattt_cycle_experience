@@ -1,0 +1,20 @@
+{
+  "id": "raten",
+  "name": "Raten loop",
+  "about": "From Oberägeri along Lake Ägeri to Morgarten (lake on your right), up to Sattel and Rothenthurm, across the Altmatt moor to Biberbrugg, over the Raten pass (1077 m) and down through Alosen back to Oberägeri.",
+  "profile": "bike",
+  "waypoints": [
+    [8.611563, 47.135263],
+    [8.628297, 47.130348],
+    [8.641761, 47.116096],
+    [8.650382, 47.08823],
+    [8.662208, 47.090675],
+    [8.682108, 47.115699],
+    [8.706172, 47.144336],
+    [8.683294, 47.145687],
+    [8.611563, 47.135263]
+  ],
+  "waypointNotes": "[lon, lat], each in the middle of its road so the router makes no detours: Hauptstrasse Oberägeri (start/finish), Morgartenstrasse, Hauptseestrasse, Lustnaustrasse (Sattel), Alte Strasse (Rothenthurm), Mittlere Altmatt, Schwyzerstrasse (Biberbrugg), Ratenstrasse.",
+  "midMargin": 1200,
+  "farRadius": 14000
+}

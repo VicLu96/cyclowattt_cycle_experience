@@ -1,7 +1,7 @@
 {
   "id": "aegerisee",
   "name": "Ägerisee loop",
-  "about": "Preview of the data pipeline: Lake Ägeri (canton Zug), clockwise from Unterägeri via Oberägeri and Morgarten. There is no road along the southwest shore, so this version climbs a farm track over the hill (up to 40 %). The final circuit is still to be chosen.",
+  "about": "Second circuit: Lake Ägeri (canton Zug), clockwise from Unterägeri via Oberägeri and Morgarten, then over the hill on the southwest side on a farm track (short pitches up to 40 %) and back down to Unterägeri.",
   "profile": "bike",
   "waypoints": [
     [8.590694, 47.138323],

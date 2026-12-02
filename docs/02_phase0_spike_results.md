@@ -275,3 +275,30 @@ Pipeline: `spikes/tools/circuit/build.mjs` (`npm run circuit -- aegerisee`), con
 **Finding:** there is no road along the southwest shore of Lake Ägeri. The bike router's loop climbs a farm track over the hill to 1045 m (over 40 %).
 - The options measured with the same tools: A, the lake road there and back (13.5 km, 39 m); B, the Raten loop (34.6 km, 622 m). Details in [03 §3](03_ride_graphics_plan.md#3-the-circuit).
 - Until you decide, the viewer shows the current version, labelled as a preview.
+
+## 8. Raten loop, terrain level of detail, CYCLOWATT branding (2026-12-02)
+
+**The Raten loop** (`tools/circuit/raten.json`, pack in `web/public/circuits/raten/`):
+- **Shape:** 28.74 km, closing gap 0.0 m, no out-and-back after moving the waypoint near Raten.
+- **Profile:** climbing 540 m, 725.3–1076.4 m, steepest +12.9 % / −11.0 % over 20 m.
+  - **Check:** against swisstopo's profile service, 537 m smoothed alike (+0.5 %). The top of the Raten pass comes out at 1076.4 m; the official height is 1077 m.
+- **Pack:** 3.24 MB (10 m terrain 1043 × 1028, 40 m horizon 701 × 701 out to 14 km), built in 43 s fresh.
+- **Second circuit:** the Ägerisee loop over the hill, kept at your request.
+
+**Terrain level of detail:**
+- 1 km chunks show every 10 m within ~1.5 km of the camera, every 20 m to ~3.5 km and every 40 m beyond.
+- The horizon ring is now in 2.56 km chunks at 40, 80 and 160 m.
+- Each chunk has a 20 m skirt that hides cracks between detail levels, and the index buffers are shared across chunks.
+- **Result on the Raten loop:** 925 k triangles of land before culling (about 3.5 M without level of detail), about 0.6 M drawn, 257 draw calls, 60 fps at 1280 × 720. It loads in 1.4 s.
+
+**CYCLOWATT branding, first prototype** (`web/world/branding.js`, logos copied to `web/public/brand/`):
+- **Start/finish:** an inflatable black arch over the road with the wordmark on a banner on both sides, and a chequered finish line.
+- **Raten pass:** an arch at the highest point, banner "RATEN PASS" with the wordmark.
+- **Roadside boards:** black, 2.6 × 0.9 m, white wordmark, on two legs, parallel to the road like race fences.
+  - Spacing about every 350 m, alternating sides.
+  - Never in bends (heading change over ±30 m below 25°), on embankments more than 2.2 m above or below the road, or in the lake.
+  - 82 boards on the Raten loop.
+- **"5 KM TO GO" and "1 KM TO GO"** boards, angled toward the riders.
+- **Cost:** about 15 draw calls in all.
+
+**Still open for the branding:** your brand colours and an SVG logo (sharper on the arches), which board spacing feels right, and whether boards should only stand outside villages (that needs land cover, M2).

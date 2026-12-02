@@ -77,7 +77,10 @@ Their code is a single file with many themes (seasons, Christmas, coast). We tak
 - **A** keeps the lake beside you all the time. It needs "there and back" support: a U-turn at each end, and the road drawn once.
 - **B** is a real cycling loop with a pass climb. It covers about four times the area, so it needs terrain level of detail sooner (M7). A waypoint near Raten still makes a short out-and-back and has to be moved.
 
-The preview in the viewer uses the current version until this is decided.
+**Decided 2026-12-02: B, the Raten loop**, as the first circuit. It's built as 28.7 km, 540 m of climbing, 725–1076 m, steepest +12.9 % / −11.0 % over 20 m.
+- After the waypoint near Raten was moved, it has no out-and-back.
+- It runs from Oberägeri along the lake road to Morgarten (lake on your right), up to Sattel and Rothenthurm, across the Altmatt to Biberbrugg, over the Raten pass and down through Alosen.
+- The Ägerisee version over the hill stays as a **second circuit**: you liked it. Both are in the viewer.
 - It fits all of the above, on public roads that are popular with cyclists.
 - The data area is about 7 × 4 km, plus the horizon.
 - The exact length and climbing come out of the first pipeline run.
@@ -427,7 +430,7 @@ Each milestone ends with something to look at in the viewer, and a short note in
 | M2 | Ground and light | Land cover, ground shader (textures + aerial tint), baked light, sky presets, shadows around the rider | Screenshots at the fixed points look right to you: fields, forest edges and lake shore where they belong | 2 sessions |
 | M3 | Buildings, trees, water, roadside | 6.5–6.7 and 6.6b (everything next to the road) with level of detail | The villages and forest are recognisable from the road; medium preset still at 60 fps | 2–3 sessions |
 | M4 | Riders and cameras | Animated riders (cadence, speed, lean), jersey colours, names, lanes, bots; all camera modes | A group of 10 bots looks like a group; all cameras work | 1–2 sessions |
-| M5 | CYCLOWATT branding | Board placement, atlas from `brand/`, start/finish arch, climb flags, distance boards | Boards on the whole loop, none in bends; frame rate unchanged with branding on or off | 1 session |
+| M5 (first prototype ✓) | CYCLOWATT branding (prototype 2026-12-02: arches, boards, distance boards; see results §8) | Board placement, atlas from `brand/`, start/finish arch, climb flags, distance boards | Boards on the whole loop, none in bends; frame rate unchanged with branding on or off | 1 session |
 | M6 | Into the ride | Route in the host's list with laps, pack loading in the lobby, 3D ride screen with overlay, fallback | A rideout with 3 tabs on the 3D circuit, start to results; a rider without WebGL rides in the plain view | 2 sessions |
 | M7 | Quality and polish | Presets with the automatic step-down, the screenshot test bench, mobile check, credits | Test bench runs; an Android phone rides on "low" at 30 fps or falls back cleanly | 1–2 sessions |
 

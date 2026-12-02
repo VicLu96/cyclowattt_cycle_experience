@@ -433,7 +433,8 @@ The Phase 0 spikes settle these.
 | 2026-12-02 | Ride graphics planned in detail ([03](03_ride_graphics_plan.md)): one circuit first (Ägerisee loop proposed), an offline pipeline from swisstopo + OSM to a static circuit pack, a demo viewer first, then the ride integration | Proposed: plain Three.js modules bundled by Vite for the world view, instead of react-three-fiber (§5.9), since the prototype is plain JavaScript and golden-hour-ride shows it's enough. Look still to confirm |
 | 2026-12-02 | First circuit: the Ägerisee loop (canton Zug) | Confirmed. Direction, start/finish point and the climb for the flags are settled in M1 |
 | 2026-12-02 | M1 data sources: swissALTI3D (1 m level) for the road profile only; swissALTIRegio (10 m, and its 40 m level) for the terrain and the horizon; the 2 m near ring deferred | Much lighter than reading swissALTI3D for the whole area: the pack is 1.9 MB and builds in 15 s. The profile matches swisstopo's profile service within 0.5 % |
-| 2026-12-02 | Open: which Ägerisee circuit. There is no road along the southwest shore | Options in [03 §3](03_ride_graphics_plan.md#3-the-circuit): A, the lake road there and back (13.5 km, flat); B, the Raten loop (34.6 km, 622 m) |
+| 2026-12-02 | Which Ägerisee circuit: there is no road along the southwest shore | Options were A, the lake road there and back, and B, the Raten loop ([03 §3](03_ride_graphics_plan.md#3-the-circuit)) |
+| 2026-12-02 | First circuit: B, the Raten loop (28.7 km, 540 m), lake road first. The Ägerisee version over the hill (15.9 km) is kept as a second circuit | Both are built as circuit packs and offered in the viewer. Terrain level of detail was brought forward for the larger area |
 
 ## 13. Backlog: planned for later
 

@@ -7,6 +7,7 @@ import { syntheticCircuit } from './world/synthetic.js';
 import { buildTerrain, buildFarTerrain, buildWater } from './world/terrain.js';
 import { loadCircuitPack } from './world/pack.js';
 import { buildRoad } from './world/road.js';
+import { buildBranding } from './world/branding.js';
 import { createRider } from './world/rider.js';
 import { createCameras, CAMERA_MODES } from './world/cameras.js';
 import { makePose } from './world/path.js';
@@ -16,7 +17,10 @@ import { ROUTES } from './lib/routes.js';
 const $ = (id) => document.getElementById(id);
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const SPEEDS = [1, 2, 5, 20];
-const CIRCUITS = [{ id: 'aegerisee', name: 'Ägerisee loop (real terrain)', pack: './circuits/aegerisee/' }];
+const CIRCUITS = [
+  { id: 'raten', name: 'Raten loop (real terrain)', pack: './circuits/raten/' },
+  { id: 'aegerisee', name: 'Ägerisee loop, over the hill (second circuit)', pack: './circuits/aegerisee/' },
+];
 const params = new URLSearchParams(location.search);
 const known = (id) => CIRCUITS.some((c) => c.id === id) || ROUTES.some((r) => r.id === id);
 const state = {
@@ -86,6 +90,8 @@ let circuit;
 let terrain;
 let terrainMs;
 let extraTris = '';
+let ring = null;
+let lake = null;
 if (packDef) {
   const pack = await loadCircuitPack(packDef.pack, async (t) => {
     status(t);
@@ -94,16 +100,17 @@ if (packDef) {
   status('Building the landscape…');
   await frame();
   const tTerrain = performance.now();
-  const { mid, far, lake } = pack;
+  const { mid, far } = pack;
+  lake = pack.lake;
   const area = { minX: mid.minX, maxX: mid.maxX, minZ: mid.minZ, maxZ: mid.maxZ };
   // Under the lake the ground is lowered, so the water surface sits cleanly on top.
   const base = lake ? (x, z) => (lake.at(x, z) ? lake.level - 2.5 : mid.at(x, z)) : mid.at;
   terrain = buildTerrain(world.scene, pack.path, { base, area, isWater: lake?.at, floorY: far.min - 60 });
-  const ring = buildFarTerrain(world.scene, far, area);
+  ring = buildFarTerrain(world.scene, far, area);
   const water = lake ? buildWater(world.scene, mid, lake) : null;
   terrainMs = performance.now() - tTerrain;
   world.scene.fog.density = 0.00011; // real mountains on the horizon: much thinner haze than the test routes
-  extraTris = `far ${(ring.triangles / 1000).toFixed(0)} k tri${water ? `, lake ${water.quads} quads` : ''}`;
+  extraTris = `far ring ${ring.chunks} chunks${water ? `, lake ${water.quads} quads` : ''}`;
   circuit = { name: pack.meta.name, about: pack.meta.about, route: pack.route, path: pack.path, credits: pack.meta.credits };
 } else {
   status('Laying out the road…');
@@ -117,6 +124,9 @@ if (packDef) {
 }
 const path = circuit.path;
 buildRoad(world.scene, path, { maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
+status('Putting up the CYCLOWATT boards…');
+await frame();
+const brand = await buildBranding(world.scene, { path, route: circuit.route, heightAt: terrain.heightAt, lake, maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
 const rider = createRider({ jersey: 0xff6a00 });
 world.scene.add(rider.object);
 const cams = createCameras(world.camera, $('c'), path, terrain.heightAt);
@@ -210,6 +220,8 @@ const pose = makePose();
 const pa = makePose();
 const pb = makePose();
 let v = 0;
+let lodTick = 0;
+let landTris = 0;
 let last = performance.now();
 let frames = 0;
 let frameSum = 0;
@@ -252,6 +264,8 @@ function showStats(now) {
     'sep',
     ['Terrain', `${terrain.stats.chunks} chunks, ${(terrain.stats.vertices / 1000).toFixed(0)} k vertices`],
     extraTris ? ['', extraTris] : null,
+    ['Land drawn', `${(landTris / 1000).toFixed(0)} k tri (before culling)`],
+    ['Branding', `${brand.arches} arches, ${brand.boards} boards, ${brand.distance} km boards`],
     ['Built in', `${(buildMs / 1000).toFixed(1)} s (land ${(terrainMs / 1000).toFixed(1)} s)`],
   ].filter(Boolean);
   $('stats').replaceChildren(
@@ -284,6 +298,7 @@ function tick(now) {
   rider.object.visible = cams.mode !== 'first'; // in first person you are the rider: the camera would sit inside the helmet
   cams.update(dt, { riderPos: rider.object.position, pose, d: state.d, lean: Math.atan((v * v * (curvature / 12)) / 9.81) });
   world.follow(rider.object.position);
+  if (++lodTick % 6 === 1) landTris = terrain.update(world.camera.position) + (ring ? ring.update(world.camera.position) : 0); // detail by distance
   world.render();
   if (now - statsAt > 500) {
     showStats(now);
