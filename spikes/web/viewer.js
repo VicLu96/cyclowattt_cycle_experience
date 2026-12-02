@@ -55,6 +55,8 @@ const setPlaying = (on) => {
 };
 setPlaying(state.playing);
 $('play').onclick = () => setPlaying(!state.playing);
+$('hide').onclick = () => document.body.classList.add('clean');
+$('show').onclick = () => document.body.classList.remove('clean');
 $('watts').oninput = () => {
   state.watts = Number($('watts').value);
   $('wattsV').textContent = state.watts;
@@ -127,6 +129,7 @@ document.addEventListener('keydown', (e) => {
     setPlaying(!state.playing);
   } else if (e.key === 'ArrowRight') state.d = Math.min(path.length, state.d + 250);
   else if (e.key === 'ArrowLeft') state.d = Math.max(0, state.d - 250);
+  else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('clean');
   else if (e.key === 'c' || e.key === 'C') {
     const keys = Object.keys(CAMERA_MODES);
     state.cam = keys[(keys.indexOf(state.cam) + 1) % keys.length];

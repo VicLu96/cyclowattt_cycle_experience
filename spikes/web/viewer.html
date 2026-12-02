@@ -33,7 +33,17 @@
       body[data-lost] .loading::after { content: 'The graphics were reset by the browser. Reload the page.'; }
       input[type='range'] { vertical-align: middle; }
       [hidden] { display: none !important; }
-      @media (max-width: 700px) { .top-right { display: none; } }
+      #show { position: fixed; right: 12px; bottom: 12px; z-index: 3; }
+      body.clean .panel { display: none; }
+      body:not(.clean) #show { display: none; }
+      @media (max-width: 700px) {
+        .top-right, .top-left .hint, .credits, .jumps, .powerctl { display: none; }
+        .panel { font-size: 12px; padding: 7px 10px; }
+        .top-left { right: 12px; }
+        .row { margin-top: 4px; gap: 4px 8px; }
+        .scrubwrap { height: 40px; margin-top: 6px; }
+        #scrub { height: 40px; }
+      }
     </style>
   </head>
   <body>
@@ -48,7 +58,7 @@
         <label>Light <select id="tod"></select></label>
       </div>
       <p id="about" class="hint"></p>
-      <p class="hint">Space: play/pause · ← / →: 250 m back/forward · C: next camera · drag the profile below to jump.</p>
+      <p class="hint">Space: play/pause · ← / →: 250 m back/forward · C: next camera · H: hide these panels · drag the profile below to jump.</p>
     </header>
 
     <aside id="stats" class="panel top-right"></aside>
@@ -57,8 +67,9 @@
       <div class="controls">
         <button id="play">Pause</button>
         <span class="seg" id="speeds"></span>
-        <label>Power <input id="watts" type="range" min="50" max="450" step="10" /> <span id="wattsV"></span> W</label>
-        <span class="seg">
+        <label class="powerctl">Power <input id="watts" type="range" min="50" max="450" step="10" /> <span id="wattsV"></span> W</label>
+        <button id="hide" title="Hide the panels (H)">Hide panels</button>
+        <span class="seg jumps">
           <button data-jump="start">Start</button>
           <button data-jump="climb">Steepest climb</button>
           <button data-jump="top">Highest point</button>
@@ -69,6 +80,7 @@
       <p class="credits"><span id="credits"></span> Three.js (MIT). Road, terrain and camera techniques adapted from <a href="https://github.com/jamiemarsland/golden-hour-ride">golden-hour-ride</a> (MIT). · <a href="./">Back to the rideouts app</a></p>
     </footer>
 
+    <button id="show" title="Show the panels (H)">Show panels</button>
     <script type="module" src="./viewer.js"></script>
   </body>
 </html>
