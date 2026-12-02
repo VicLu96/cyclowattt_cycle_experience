@@ -4,7 +4,7 @@ v1 · 2026-12-02 · Detailed plan for Phase 3 of the [implementation plan](01_im
 
 ## 0. At a glance
 
-- **One circuit**, proposed: the **Ägerisee loop** (canton Zug), roughly 13–15 km around the lake: villages, forest, open meadows, the lake, mountains behind. Swappable: the pipeline takes any loop (section 3).
+- **One circuit:** the **Ägerisee loop** (canton Zug), roughly 13–15 km around the lake: villages, forest, open meadows, the lake, mountains behind. Confirmed by you on 2026-12-02. Swappable later: the pipeline takes any loop (section 3).
 - **Two halves:**
   - An **offline pipeline** (Node scripts, run once per circuit) turns swisstopo and OpenStreetMap data into a small **circuit pack** of static files (target ≤ 25 MB).
   - A **renderer** (Three.js) draws the pack. Riders never call map services during a ride.
@@ -64,7 +64,7 @@ Their code is a single file with many themes (seasons, Christmas, coast). We tak
 - mountains on the horizon
 - a small enough area to keep the data light
 
-**Proposal: Ägerisee loop**, the road around Lake Ägeri: Unterägeri → Oberägeri → Morgarten → back along the other shore.
+**Chosen: Ägerisee loop** (confirmed 2026-12-02), the road around Lake Ägeri: Unterägeri → Oberägeri → Morgarten → back along the other shore.
 - It fits all of the above, on public roads that are popular with cyclists.
 - The data area is about 7 × 4 km, plus the horizon.
 - The exact length and climbing come out of the first pipeline run.
@@ -412,7 +412,7 @@ Each milestone ends with something to look at in the viewer, and a short note in
 
 ## 12. Open questions for you
 
-1. **Circuit:** the Ägerisee loop, or another loop (your regular training loop, Hallwilersee, Sihlsee…)? Waypoints or a GPX are enough.
+1. ~~**Circuit:** the Ägerisee loop, or another loop?~~ Decided 2026-12-02: the Ägerisee loop.
 2. **Name:** the logo says **CYCLOWATT**; the app and repository say **CycloWattt**. Which spelling should the app use?
 3. **Look:** golden hour by default, or midday?
 4. **Logo files:** an SVG version and the brand colours, if you have them (see [`brand/README.md`](../brand/README.md)).
