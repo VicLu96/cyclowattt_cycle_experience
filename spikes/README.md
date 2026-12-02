@@ -24,6 +24,8 @@ npm run check-fit -- strava-fit/out/*.fit
 | `web/lib/power.js` | Power sources: Bluetooth smart trainer (FTMS), power meter (Cycling Power), simulated |
 | `web/lib/physics.js`, `web/lib/routes.js` | Speed from power (plan §5.3) with drafting; four built-in routes |
 | `web/lib/tick-worker.js` | The Worker clock (keeps 20 Hz in a hidden window) |
+| `web/viewer.html`, `web/viewer.js` | 3D demo viewer: autoplay, scrub, speed, power, cameras, light, statistics (plan 03 §8) |
+| `web/world/` | Three.js world: `world.js` (renderer, sky, sun, fog), `path.js` (road line and poses), `terrain.js`, `road.js`, `rider.js`, `cameras.js`, `synthetic.js` (test route), `noise.js` |
 | `tests/ride-core.test.mjs` | Checks for physics, routes and the Bluetooth parsers |
 | `web/network.html` | Forwards old links to the app |
 | `network/listing-check.mjs` | Relay survey for stored, editable, deletable listings |

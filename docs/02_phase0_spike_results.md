@@ -216,3 +216,36 @@ Checked locally with three tabs of the built-in browser, using simulated power:
 - Physics anchor: 250 W, 83 kg, flat → 36.87 km/h (plan: 36.9). `npm run test:ride` also checks the routes and the Bluetooth data parsers against hand-built packets.
 
 Not tried yet: a real Bluetooth trainer or power meter (the FTMS and Cycling Power code follows the specs, but no device has been connected), a phone on mobile data, and a host reload during a ride (the ride restarts in the lobby). The FIT export isn't wired into the ride yet.
+
+## 6. 3D viewer, milestone M0 (2026-12-02)
+
+Plan: [03_ride_graphics_plan.md](03_ride_graphics_plan.md), §8 and §10. Page: `viewer.html`, live at https://viclu96.github.io/cyclowattt_cycle_experience/viewer.html.
+
+**What's in it:**
+- Three.js r187 (MIT) from npm, bundled by Vite into the viewer page only. The rideouts app doesn't load it.
+- A test route: one of the four built-in formula routes, laid out as a winding road. Its elevation is exactly the profile the physics uses.
+- **Landscape:** a height field in 1 km chunks around the road, blended into the road over ~50 m (golden-hour-ride's approach). Vertex colours for grass, dry patches, steep ground and hollows.
+- **Road:** asphalt with white edge lines and a dashed centre line, gravel shoulders, and white delineator posts with a black band every 50 m.
+- **Light:** sky with environment light, fog matched to the horizon colour, and sun shadows around the rider. Three times of day: morning, midday, golden hour.
+- **Rider:** built from simple shapes. Wheels turn with speed, legs pedal at 85 rpm (two-bone leg IK), and the bike leans into bends.
+- **Cameras:** chase (default), first person and drone (free orbit).
+- **Controls:**
+  - play/pause, 1×/2×/5×/20×, a power slider (the plan's physics)
+  - scrub along the elevation profile, and jumps to start, steepest climb and highest point
+  - a statistics panel
+  - the view's state in the address, e.g. `viewer.html?route=climb&d=2200&cam=drone&tod=golden`
+
+**Measured** in the built-in browser on this PC, at 1280 × 720:
+
+| Route | Camera | Frame rate | Draw calls | Triangles | Build time |
+| --- | --- | --- | --- | --- | --- |
+| Rolling hills (12 km) | Chase | 60 fps (the display's limit) | 125 | 1.09 M | 0.7–2.3 s |
+| Rolling hills | First person, 20× | 60 fps | 51 | 0.93 M | 0.9 s |
+| The climb (6 km) | Drone | 60 fps | 92 | 0.29 M | 0.5 s |
+
+**Notes:**
+- The terrain is the biggest cost (~1 M triangles, every chunk at 10 m). The near/mid/far rings in M1 cut this.
+- In a hidden or minimised window the viewer draws at about 1 frame per second, because the browser throttles animation there. This is expected; in the ride, physics and networking run on the Worker clock.
+- **Fixed during testing:**
+  - The loading screen stayed on top, because CSS overrode the `hidden` attribute.
+  - In first person, the camera sat inside the rider's own helmet. Your own rider is now hidden in that view, as in golden-hour-ride.

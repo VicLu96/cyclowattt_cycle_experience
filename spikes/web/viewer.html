@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CycloWattt 3D viewer</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1d20; color: #f2f2f0; }
+      #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      .panel { position: fixed; background: rgba(14, 16, 19, 0.72); backdrop-filter: blur(6px); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.4; }
+      .top-left { top: 12px; left: 12px; max-width: min(520px, calc(100vw - 24px)); }
+      .top-right { top: 12px; right: 12px; min-width: 190px; font-variant-numeric: tabular-nums; }
+      .bottom { left: 12px; right: 12px; bottom: 12px; }
+      .title { font-weight: 700; font-size: 15px; }
+      .tag { font-size: 11px; border: 1px solid #fff5; border-radius: 999px; padding: 0 7px; margin-left: 6px; opacity: 0.85; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; align-items: center; }
+      select, button { font: inherit; color: inherit; background: #ffffff14; border: 1px solid #ffffff30; border-radius: 6px; padding: 4px 8px; }
+      button { cursor: pointer; }
+      button.on { background: #2f6fd6; border-color: #2f6fd6; }
+      .hint { opacity: 0.75; margin: 6px 0 0; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+      .seg { display: inline-flex; gap: 4px; }
+      .scrubwrap { position: relative; height: 56px; margin-top: 8px; }
+      #profile { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #scrub { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; height: 56px; opacity: 0; cursor: pointer; }
+      .credits { margin: 6px 0 0; font-size: 11px; opacity: 0.6; }
+      .credits a { color: inherit; }
+      #stats div { display: flex; justify-content: space-between; gap: 14px; }
+      #stats .k { opacity: 0.7; }
+      #stats .sep { border-top: 1px solid #ffffff22; margin: 5px 0; }
+      .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 16px; background: #1b1d20; z-index: 5; }
+      body[data-lost] .loading::after { content: 'The graphics were reset by the browser. Reload the page.'; }
+      input[type='range'] { vertical-align: middle; }
+      [hidden] { display: none !important; }
+      @media (max-width: 700px) { .top-right { display: none; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="loading" class="loading">Loading the viewer…</div>
+
+    <header class="panel top-left">
+      <span class="title">CycloWattt 3D viewer</span><span class="tag">M0 preview</span>
+      <div class="row">
+        <label>Route <select id="route"></select></label>
+        <label>Camera <select id="cam"></select></label>
+        <label>Light <select id="tod"></select></label>
+      </div>
+      <p id="about" class="hint"></p>
+      <p class="hint">Space: play/pause · ← / →: 250 m back/forward · C: next camera · drag the profile below to jump.</p>
+    </header>
+
+    <aside id="stats" class="panel top-right"></aside>
+
+    <footer class="panel bottom">
+      <div class="controls">
+        <button id="play">Pause</button>
+        <span class="seg" id="speeds"></span>
+        <label>Power <input id="watts" type="range" min="50" max="450" step="10" /> <span id="wattsV"></span> W</label>
+        <span class="seg">
+          <button data-jump="start">Start</button>
+          <button data-jump="climb">Steepest climb</button>
+          <button data-jump="top">Highest point</button>
+        </span>
+        <span id="pos" class="hint" style="margin: 0"></span>
+      </div>
+      <div class="scrubwrap"><canvas id="profile"></canvas><input id="scrub" type="range" min="0" step="1" aria-label="Position along the route" /></div>
+      <p class="credits"><span id="credits"></span> Three.js (MIT). Road, terrain and camera techniques adapted from <a href="https://github.com/jamiemarsland/golden-hour-ride">golden-hour-ride</a> (MIT). · <a href="./">Back to the rideouts app</a></p>
+    </footer>
+
+    <script type="module" src="./viewer.js"></script>
+  </body>
+</html>

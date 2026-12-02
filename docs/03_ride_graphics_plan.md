@@ -382,7 +382,7 @@ Each milestone ends with something to look at in the viewer, and a short note in
 
 | # | Milestone | Content | Done when | Size |
 | --- | --- | --- | --- | --- |
-| M0 | Viewer skeleton | Three.js in the build; `viewer.html` with sky, fog, a flat ground and a road ribbon along today's "Rolling hills" formula route; one rider from primitives; chase camera; autoplay and scrub; statistics panel | The viewer runs on Pages at 60 fps on this PC | 1 session |
+| M0 ✓ | Viewer skeleton (done 2026-12-02, see results §6) | Three.js in the build; `viewer.html` with sky, fog, a flat ground and a road ribbon along today's "Rolling hills" formula route; one rider from primitives; chase camera; autoplay and scrub; statistics panel | The viewer runs on Pages at 60 fps on this PC | 1 session |
 | M1 | Circuit data | Pipeline stages 6.1–6.3: route, road heights, terrain rings (grey) for the Ägerisee loop; confirm range reads, sizes, licence wording | The real loop rides in the viewer on grey terrain; the profile matches swisstopo (climbing within 5 %); the loop closes; pack under budget | 2–3 sessions |
 | M2 | Ground and light | Land cover, ground shader (textures + aerial tint), baked light, sky presets, shadows around the rider | Screenshots at the fixed points look right to you: fields, forest edges and lake shore where they belong | 2 sessions |
 | M3 | Buildings, trees, water | 6.5–6.7 with level of detail | The villages and forest are recognisable from the road; medium preset still at 60 fps | 2–3 sessions |

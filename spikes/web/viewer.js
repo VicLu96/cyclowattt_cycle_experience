@@ -1,0 +1,264 @@
+// CycloWattt 3D viewer (plan 03, §8; milestone M0). Shows the ride graphics without a bike, a trainer or other
+// riders: a rider rides the route on its own, and you can scrub, change speed, camera and light, and watch the numbers.
+// M0 uses a formula test route; M1 brings the real Ägerisee loop.
+import { createWorld, TIMES } from './world/world.js';
+import { syntheticCircuit } from './world/synthetic.js';
+import { buildTerrain } from './world/terrain.js';
+import { buildRoad } from './world/road.js';
+import { createRider } from './world/rider.js';
+import { createCameras, CAMERA_MODES } from './world/cameras.js';
+import { makePose } from './world/path.js';
+import { speedStep } from './lib/physics.js';
+import { ROUTES } from './lib/routes.js';
+
+const $ = (id) => document.getElementById(id);
+const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const SPEEDS = [1, 2, 5, 20];
+const params = new URLSearchParams(location.search);
+const state = {
+  route: ROUTES.some((r) => r.id === params.get('route')) ? params.get('route') : 'rolling',
+  d: Math.max(0, Number(params.get('d')) || 0),
+  speed: SPEEDS.includes(Number(params.get('speed'))) ? Number(params.get('speed')) : 1,
+  cam: CAMERA_MODES[params.get('cam')] ? params.get('cam') : 'chase',
+  tod: TIMES[params.get('tod')] ? params.get('tod') : 'golden',
+  playing: params.get('play') !== '0',
+  watts: Math.min(450, Math.max(50, Number(params.get('w')) || 200)),
+};
+const MASS = 83; // rider + bike, kg
+
+// ---- controls ------------------------------------------------------------------------------------
+const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
+$('route').append(...ROUTES.map((r) => option(r.id, `${r.name} (${(r.length / 1000).toFixed(r.length < 10000 ? 1 : 0)} km)`)));
+$('cam').append(...Object.entries(CAMERA_MODES).map(([k, v]) => option(k, v)));
+$('tod').append(...Object.entries(TIMES).map(([k, v]) => option(k, v.label)));
+$('route').value = state.route;
+$('cam').value = state.cam;
+$('tod').value = state.tod;
+$('watts').value = state.watts;
+$('wattsV').textContent = state.watts;
+$('speeds').append(
+  ...SPEEDS.map((s) => {
+    const b = Object.assign(document.createElement('button'), { textContent: `${s}×` });
+    b.dataset.speed = s;
+    b.onclick = () => setSpeed(s);
+    return b;
+  }),
+);
+function setSpeed(s) {
+  state.speed = s;
+  for (const b of $('speeds').children) b.classList.toggle('on', Number(b.dataset.speed) === s);
+}
+setSpeed(state.speed);
+const setPlaying = (on) => {
+  state.playing = on;
+  $('play').textContent = on ? 'Pause' : 'Play';
+};
+setPlaying(state.playing);
+$('play').onclick = () => setPlaying(!state.playing);
+$('watts').oninput = () => {
+  state.watts = Number($('watts').value);
+  $('wattsV').textContent = state.watts;
+};
+// A new route rebuilds the world: simplest is a fresh page with the new address.
+$('route').onchange = () => {
+  state.route = $('route').value;
+  state.d = 0;
+  location.search = query();
+};
+
+// ---- build the world ---------------------------------------------------------------------------
+const status = (t) => ($('loading').textContent = t);
+await frame();
+const t0 = performance.now();
+const world = createWorld($('c'));
+world.setTimeOfDay(state.tod);
+status('Laying out the road…');
+await frame();
+const circuit = syntheticCircuit(state.route);
+const path = circuit.path;
+status('Building the landscape…');
+await frame();
+const tTerrain = performance.now();
+const terrain = buildTerrain(world.scene, path);
+const terrainMs = performance.now() - tTerrain;
+buildRoad(world.scene, path, { maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
+const rider = createRider({ jersey: 0xff6a00 });
+world.scene.add(rider.object);
+const cams = createCameras(world.camera, $('c'), path, terrain.heightAt);
+cams.set(state.cam);
+const buildMs = performance.now() - t0;
+$('about').textContent = `${circuit.name}: ${(path.length / 1000).toFixed(1)} km, ${circuit.route.gain} m climbing. ${circuit.credits}`;
+$('credits').textContent = '';
+state.d = Math.min(state.d, path.length);
+$('scrub').max = Math.floor(path.length);
+$('loading').hidden = true;
+
+$('cam').onchange = () => {
+  state.cam = $('cam').value;
+  cams.set(state.cam);
+};
+$('tod').onchange = () => {
+  state.tod = $('tod').value;
+  world.setTimeOfDay(state.tod);
+};
+$('scrub').oninput = () => (state.d = Number($('scrub').value));
+
+// Jump targets from the route's profile.
+const route = circuit.route;
+function findJump(kind) {
+  if (kind === 'start') return 0;
+  let best = 0;
+  let bestVal = -Infinity;
+  for (let d = 0; d < route.length; d += 10) {
+    const val = kind === 'top' ? route.eleAt(d) : route.eleAt(Math.min(route.length, d + 300)) - route.eleAt(d);
+    if (val > bestVal) {
+      bestVal = val;
+      best = d;
+    }
+  }
+  return kind === 'top' ? Math.max(0, best - 150) : best;
+}
+for (const b of document.querySelectorAll('[data-jump]')) b.onclick = () => (state.d = findJump(b.dataset.jump));
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') {
+    e.preventDefault();
+    setPlaying(!state.playing);
+  } else if (e.key === 'ArrowRight') state.d = Math.min(path.length, state.d + 250);
+  else if (e.key === 'ArrowLeft') state.d = Math.max(0, state.d - 250);
+  else if (e.key === 'c' || e.key === 'C') {
+    const keys = Object.keys(CAMERA_MODES);
+    state.cam = keys[(keys.indexOf(state.cam) + 1) % keys.length];
+    $('cam').value = state.cam;
+    cams.set(state.cam);
+  }
+});
+
+// ---- the elevation profile behind the scrub bar ---------------------------------------------------
+const prof = $('profile');
+function drawProfile() {
+  const w = prof.clientWidth;
+  const h = prof.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  if (prof.width !== Math.round(w * dpr)) {
+    prof.width = Math.round(w * dpr);
+    prof.height = Math.round(h * dpr);
+  }
+  const g = prof.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const lo = route.minEle - 2;
+  const hi = Math.max(route.maxEle, lo + 40);
+  const X = (d) => (d / route.length) * w;
+  const Y = (e) => h - 4 - ((e - lo) / (hi - lo)) * (h - 10);
+  g.beginPath();
+  g.moveTo(0, h);
+  for (let px = 0; px <= w; px += 2) g.lineTo(px, Y(route.eleAt((px / w) * route.length)));
+  g.lineTo(w, h);
+  g.closePath();
+  g.fillStyle = 'rgba(255,255,255,0.16)';
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  g.fillRect(0, 0, X(state.d), h);
+  const x = X(state.d);
+  g.fillStyle = '#ff8a2a';
+  g.fillRect(x - 1.5, 0, 3, h);
+  g.beginPath();
+  g.arc(x, Y(route.eleAt(state.d)), 5, 0, 2 * Math.PI);
+  g.fill();
+}
+
+// ---- simulation and frame loop -------------------------------------------------------------------
+const pose = makePose();
+const pa = makePose();
+const pb = makePose();
+let v = 0;
+let last = performance.now();
+let frames = 0;
+let frameSum = 0;
+let statsAt = last;
+let urlAt = last;
+
+function simulate(dt) {
+  let rem = dt * state.speed;
+  while (rem > 1e-6) {
+    const h = Math.min(0.05, rem);
+    rem -= h;
+    v = speedStep(v, { power: state.watts, grade: route.gradeAt(state.d), massKg: MASS, altM: route.eleAt(state.d) }, h);
+    state.d += v * h;
+    if (state.d >= path.length) state.d = 0; // open test route: start again
+  }
+}
+
+function query() {
+  const q = new URLSearchParams({ route: state.route, d: String(Math.round(state.d / 10) * 10), cam: state.cam, tod: state.tod, speed: String(state.speed), w: String(state.watts) });
+  if (!state.playing) q.set('play', '0');
+  return q.toString();
+}
+
+function showStats(now) {
+  const info = world.renderer.info;
+  const fps = (frames * 1000) / (now - statsAt);
+  const rows = [
+    ['Frame rate', `${fps.toFixed(0)} fps`],
+    ['Frame time', `${(frameSum / Math.max(1, frames)).toFixed(1)} ms`],
+    ['Draw calls', info.render.calls],
+    ['Triangles', `${(info.render.triangles / 1000).toFixed(0)} k`],
+    ['Geometries', info.memory.geometries],
+    ['Textures', info.memory.textures],
+    performance.memory ? ['JS memory', `${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB`] : null,
+    'sep',
+    ['Distance', `${(state.d / 1000).toFixed(2)} km`],
+    ['Elevation', `${route.eleAt(state.d).toFixed(0)} m`],
+    ['Grade', `${(route.gradeAt(state.d) * 100).toFixed(1)} %`],
+    ['Speed', `${(v * 3.6).toFixed(1)} km/h`],
+    'sep',
+    ['Terrain', `${terrain.stats.chunks} chunks, ${(terrain.stats.vertices / 1000).toFixed(0)} k vertices`],
+    ['Built in', `${(buildMs / 1000).toFixed(1)} s (land ${(terrainMs / 1000).toFixed(1)} s)`],
+  ].filter(Boolean);
+  $('stats').replaceChildren(
+    ...rows.map((r) => {
+      const div = document.createElement('div');
+      if (r === 'sep') div.className = 'sep';
+      else div.append(Object.assign(document.createElement('span'), { className: 'k', textContent: r[0] }), Object.assign(document.createElement('span'), { textContent: r[1] }));
+      return div;
+    }),
+  );
+  $('pos').textContent = `${(state.d / 1000).toFixed(2)} / ${(path.length / 1000).toFixed(1)} km · ${(v * 3.6).toFixed(0)} km/h`;
+  window.cwViewerStats = { fps: Math.round(fps), frameMs: frameSum / Math.max(1, frames), calls: info.render.calls, triangles: info.render.triangles, buildMs: Math.round(buildMs) };
+  frames = 0;
+  frameSum = 0;
+  statsAt = now;
+}
+
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  frameSum += now - last;
+  last = now;
+  frames++;
+  if (state.playing) simulate(dt);
+  path.at(state.d, pose);
+  path.at(state.d - 6, pa);
+  path.at(state.d + 6, pb);
+  const curvature = (pb.t.x - pa.t.x) * pose.r.x + (pb.t.z - pa.t.z) * pose.r.z;
+  const cadence = state.playing && v > 0.5 ? 85 : 0;
+  rider.update(pose, { lane: 1.4, v: state.playing ? v : 0, cadence, curvature: curvature / 12, dt });
+  rider.object.visible = cams.mode !== 'first'; // in first person you are the rider: the camera would sit inside the helmet
+  cams.update(dt, { riderPos: rider.object.position, pose, d: state.d, lean: Math.atan((v * v * (curvature / 12)) / 9.81) });
+  world.follow(rider.object.position);
+  world.render();
+  if (now - statsAt > 500) {
+    showStats(now);
+    drawProfile();
+    if (document.activeElement !== $('scrub')) $('scrub').value = Math.round(state.d);
+  }
+  if (now - urlAt > 1500) {
+    history.replaceState(null, '', `${location.pathname}?${query()}`);
+    urlAt = now;
+  }
+  requestAnimationFrame(tick);
+}
+drawProfile();
+requestAnimationFrame(tick);
+window.addEventListener('resize', drawProfile);

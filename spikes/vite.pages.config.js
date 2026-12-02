@@ -10,8 +10,9 @@ export default {
   build: {
     outDir: '../dist',
     emptyOutDir: true,
+    chunkSizeWarningLimit: 800, // the 3D viewer bundles three.js (~600 kB, 150 kB gzipped)
     rollupOptions: {
-      input: { index: page('index'), network: page('network'), 'hidden-host': page('hidden-host') },
+      input: { index: page('index'), viewer: page('viewer'), network: page('network'), 'hidden-host': page('hidden-host') },
     },
   },
   preview: { port: 4173, strictPort: true },
