@@ -1,0 +1,75 @@
+# CycloWattt — status and how to continue
+
+Last updated: 2026-12-02, during milestone M3. This file is the hand-over point: read it first when picking the work up again.
+
+## Live
+
+- **Rideouts app:** https://viclu96.github.io/cyclowattt_cycle_experience/ (plan, publish, join, power source, host start, ride with drafting, results)
+- **3D viewer:** https://viclu96.github.io/cyclowattt_cycle_experience/viewer.html (Raten loop, Ägerisee loop as the second circuit, formula test routes)
+- **Repo:** https://github.com/VicLu96/cyclowattt_cycle_experience. Every push to `main` deploys via `.github/workflows/pages.yml`.
+  - Sometimes the push doesn't start the workflow. Check `gh run list`; if no run started, use `gh workflow run pages.yml --ref main`.
+
+## Done
+
+| Milestone | What | Where |
+| --- | --- | --- |
+| Rideouts + first ride | Lobby steps, power sources (FTMS, Cycling Power, simulated), host start, physics, drafting, results | `spikes/web/index.html`, `app.js`, `ride.js`, `lib/` |
+| M0 | 3D viewer skeleton: sky, light, road, rider, cameras, controls, statistics | `spikes/web/viewer.*`, `spikes/web/world/` |
+| M1 | Circuit data pipeline: OSM route, swissALTI3D road profile, swissALTIRegio terrain, lake | `spikes/tools/circuit/build.mjs`, configs `raten.json`, `aegerisee.json` |
+| Circuit choice | **Raten loop** first (28.7 km, 540 m); **Ägerisee loop over the hill** kept as second | `spikes/web/public/circuits/<id>/` |
+| Terrain level of detail | Chunks with 3 detail levels + skirts, horizon ring chunked | `world/terrain.js` |
+| Branding prototype | CYCLOWATT arches (start/finish, Raten pass), 76 roadside boards, km-to-go boards, **jersey** | `world/branding.js`, logos in `brand/` and `spikes/web/public/brand/` |
+| M2 | Ground from SWISSIMAGE (year 2019) + OSM land cover; Lambert ground shader | `world/ground.js`, pipeline stages 5–6 |
+
+Results and numbers: `docs/02_phase0_spike_results.md` §§5–9. Plans: `docs/01_implementation_plan.md` (decision log §12, backlog §13), `docs/03_ride_graphics_plan.md` (graphics; milestones §10).
+
+## In progress: M3 (houses, trees, everything next to the road)
+
+Asked for by Victor: "add the houses, trees and everything that is next to the street, so it looks realistic". The list is in plan 03 §6.6b.
+
+**Plan for M3, in this order:**
+1. **Pipeline:** one Overpass query along the route corridor (±400 m). It brings buildings, `natural=tree`, barriers (fence, hedge, wall, retaining_wall, guard_rail), `railway=rail`, `highway=street_lamp|bus_stop|crossing`, and `place` names. Written as `features.json` in the pack, in local coordinates.
+2. **Trees:** the NFI vegetation height model (BAFU).
+   - It's one national COG per lidar year (`ch.bafu.landesforstinventar-vegetationshoehenmodell_lidar`, 2017–2025), 0.5 m, 12 levels, 512 px internal tiles. Coverage depends on the year.
+   - Read the 1 m level (image 1) in windows along the corridor (±150 m). Take the newest year that has data in each window.
+   - Local maxima > 4 m in a 5 × 5 m window are tree tops, with their heights.
+   - Beyond the corridor, scatter trees in the forest land cover.
+3. **Viewer, houses:** extruded footprints.
+   - Gable roof for small, roughly rectangular footprints (ridge along the long side); flat roof otherwise.
+   - Heights from OSM `height` / `building:levels`, else ~3 m per storey by type (golden-hour-ride's fallback).
+   - Plaster colours, red-brown or grey roofs, merged per chunk.
+4. **Viewer, trees:** instanced conifers and broadleaves by chunk, hidden beyond ~600 m.
+5. **Viewer, roadside:**
+   - railway (ballast strip, two rails, masts)
+   - fences, hedges and walls
+   - street lamps (OSM, or generated every ~35 m in built-up areas)
+   - bus stop signs
+   - zebra crossings on the road
+   - village entry and exit signs (from land-cover transitions + nearest `place` name)
+   - delineator posts only outside villages
+6. Test the views (km 1.2 lake road, 12.5 Rothenthurm with the railway, 17 moor, 21.5 forest on the Raten climb), keep 60 fps, then write up results §10, commit, deploy.
+
+**Known while starting M3:**
+- From the road, the ground photo looks soft close up.
+- Railway ballast and parking areas show as grey patches beside the road. That's real, and M3 objects should cover it.
+- Building heights from swissSURFACE3D − swissALTI3D are planned (§6.5) but deferred: OSM tags + fallbacks first.
+
+## Open questions for Victor
+
+- App name spelling: the logo says **CYCLOWATT**, the app says **CycloWattt**.
+- Brand colours and an SVG logo (sharper arches).
+- Default light: golden hour or midday.
+- His review of M2 (the ground look).
+- Not started, planned in the backlog: FIT export (plan 01 §13.1); real trainer test (needs his trainer model); phone on mobile data with TURN.
+
+## How to run and rebuild
+
+```
+cd spikes
+npm install
+npm run dev                      # http://localhost:5173/ (app) and /viewer.html
+npm run circuit -- raten         # rebuild a circuit pack (downloads cached in tools/circuit/.cache)
+npm run circuit:check -- raten   # compare the road profile with swisstopo's profile service
+npm run test:ride                # physics, routes, Bluetooth parsers
+npm run build                    # static site into spikes/dist (what Pages serves)
+```

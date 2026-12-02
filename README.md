@@ -19,6 +19,7 @@ Status (2026-12-02): first playable prototype, with plain graphics on purpose. T
 - [docs/00_kickoff_outline.md](docs/00_kickoff_outline.md): the original outline
 - [docs/01_implementation_plan.md](docs/01_implementation_plan.md): implementation plan, reviewed, with a decision log
 - [docs/02_phase0_spike_results.md](docs/02_phase0_spike_results.md): what the spikes measured
+- [docs/STATUS.md](docs/STATUS.md): where things stand and how to continue (read first)
 - [docs/03_ride_graphics_plan.md](docs/03_ride_graphics_plan.md): plan for the 3D ride graphics (one circuit from swisstopo + OpenStreetMap, demo viewer, CYCLOWATT branding)
 - [brand/](brand): the CYCLOWATT logos
 
