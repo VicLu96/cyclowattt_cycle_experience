@@ -1,7 +1,7 @@
 # CycloWattt — Implementation Plan
 
 v3.1 · 2026-12-02 · based on the [kickoff outline](00_kickoff_outline.md)
-Status: reviewed (section 11). Hosting model decided: the ride runs in the host's browser tab, and public meeting points introduce the riders (section 12). The first Phase 0 spike results are folded in ([results](02_phase0_spike_results.md)). Remaining open questions are in section 10.
+Status: reviewed (section 11). Hosting model decided: the ride runs in the host's browser tab, and public meeting points introduce the riders (section 12). The first Phase 0 spike results are folded in ([results](02_phase0_spike_results.md)). Remaining open questions are in section 10. Planned work that is not scheduled yet, starting with the FIT export, is in section 13.
 
 ## 1. Goal
 
@@ -425,3 +425,41 @@ The Phase 0 spikes settle these.
 | 2026-12-02 | The ride runs in the host's browser tab; public Nostr relays introduce riders; a free TURN service relays for strict routers. No server of ours. | Chosen over a Cloudflare Worker and over a host-installed server app with a tunnel. A host app can still be added later behind the `Signalling` interface if TURN becomes a problem |
 | 2026-12-02 | Code on GitHub as a public repository (VicLu96/cyclowattt_cycle_experience) with the whole project; the web pages are published on GitHub Pages by a GitHub Actions workflow | Answers open questions 3 and 4 (hosting, repository). Licence still open |
 | 2026-12-02 | Rideouts: hosts plan and publish a rideout (name, description, now or later, published or private); anyone opening the app sees published rideouts and joins from the list or with a code | Published listings are stored Nostr events (NIP-78, kind 30078) with expiration; cancelling publishes a "cancelled" version instead of deleting (see results 2d). Built in the spike pages for now; moves into the real app with Phase 2 |
+| 2026-12-02 | First ride built in the prototype: join step, power source (FTMS, Cycling Power, simulated), host start with countdown, physics with drafting, results. The FIT export is deferred | Plain graphics on purpose: the step-by-step experience first, visuals later. The FIT export is planned in section 13 |
+
+## 13. Backlog: planned for later
+
+Nothing here is scheduled yet. The order is a suggestion.
+
+### 13.1 FIT export from the ride (next when picked up)
+
+Goal: every rider, host included, can download their own ride as a FIT file at the end and upload it to Strava by hand.
+
+- **Recorder** (in `ride.js`): one sample per second from the ride's Worker clock (every 20th tick): time, distance, speed, power, cadence, heart rate when a source has it, altitude and grade.
+  - Saved every 10 s, so a page reload doesn't lose the ride.
+  - Resumes together with the distance when a rider rejoins.
+- **Positions:** the built-in routes are generated and have no real coordinates, so their files go out without GPS: distance, speed, power, cadence and altitude only.
+  - No made-up coordinates. They would land on real roads and match real Strava segments.
+  - GPX routes (Phase 1) carry lat/lon and get the "export without GPS" option from section 5.7.
+- **Encoder:** `@markw65/fit-file-writer` (MIT), already used in `spikes/strava-fit/make-fit.mjs`.
+  - Move it from devDependencies to dependencies and bundle it into the page.
+  - First check that it runs in the browser without Node APIs.
+- **Messages:** `file_id`, `record` (1 Hz), `lap`, `session` and `activity`, with sport cycling and sub-sport `virtual_activity`.
+- **Where:**
+  - A **Download FIT file** button on the results screen.
+  - The same offer when a rider leaves early (in the **Leave rideout** confirmation).
+  - The file name carries the date and the rideout's name.
+- **Checks:**
+  - A Node test round-trips a recorded ride through `fit-file-parser`: record count, total distance, average power.
+  - One manual Strava upload with visibility "Only you".
+  - That upload also finishes the open Phase 0 Strava spike (section 4 of the results), so upload the two spike files first, or together with it.
+- **Size:** small, about one working session.
+
+### 13.2 Other open items
+
+- **Real trainer:** connect your trainer and a power meter. This needs your trainer model (FTMS or FE-C), plus a check of the FTMS grade feel and of reconnecting after a dropout.
+- **Phone on mobile data:** a rider on mobile data joins a host on Wi-Fi, with a Metered TURN key if needed.
+- **Host reload mid-ride:** the ride should resume instead of falling back to the lobby. The host keeps the start time and the riders' states in sessionStorage.
+- **6-minute hidden-host rerun:** `npm run hidden-host -- --long`.
+- **Visuals:** the 3D/2D ride view (Phase 3), once the step-by-step experience is settled.
+- **Licence:** the repository has none yet.
