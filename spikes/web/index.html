@@ -42,6 +42,8 @@
       .card { border: 1px solid var(--line); border-top: 5px solid; border-radius: 12px; padding: 16px 20px; background: var(--card); }
       .card.host { border-top-color: var(--host); }
       .card.join { border-top-color: var(--join); }
+      .card.solo { border-top-color: #2f8f5b; }
+      .card.solo button.primary { background: #2f8f5b; }
       .card p { margin: 0 0 8px; }
       .card ol { padding-left: 20px; margin: 8px 0 14px; }
       .field { display: block; margin: 0 0 12px; font-weight: 600; font-size: 0.92rem; }
@@ -218,6 +220,12 @@
         </div>
 
         <div class="cards">
+          <div class="card solo">
+            <h2>Ride solo</h2>
+            <p class="hint">Just you on your trainer, with bots to ride with or chase if you like. Nothing is published and nobody can join.</p>
+            <button id="soloBtn" class="primary">Start a solo ride</button>
+            <p class="hint">Want company? Plan a rideout instead: you host it on this computer and others join you with the code.</p>
+          </div>
           <div class="card host">
             <h2>Plan a rideout</h2>
             <p>You host it: your browser runs the ride, and riders join you.</p>
@@ -288,7 +296,7 @@ npm run dev:lan      → https://&lt;this PC's address&gt;:5443/   devices on th
           <li data-step="ride">Ride</li>
         </ol>
 
-        <div class="info">
+        <div class="info" id="hostInfo">
           <h1 id="hostTitle">Rideout</h1>
           <p id="hostDesc" class="desc"></p>
           <p id="hostWhen" class="hint"></p>
@@ -302,7 +310,7 @@ npm run dev:lan      → https://&lt;this PC's address&gt;:5443/   devices on th
           </form>
         </div>
 
-        <div class="step-card">
+        <div class="step-card" id="inviteCard">
           <h2><span class="num">1–2</span>Open the lobby and invite riders</h2>
           <ul class="checklist">
             <li id="hs-relays" class="active"><span class="text">Connecting to meeting points…</span></li>
@@ -333,8 +341,8 @@ npm run dev:lan      → https://&lt;this PC's address&gt;:5443/   devices on th
         <div id="hostPowerSlot"></div>
 
         <div class="step-card">
-          <h2><span class="num">4</span>Who's here, and start</h2>
-          <table>
+          <h2 id="startTitle"><span class="num">4</span>Who's here, and start</h2>
+          <table id="ridersTable">
             <thead><tr><th>Rider</th><th>Power source</th><th>Ready?</th><th>Connection</th><th>Ping</th></tr></thead>
             <tbody id="riderRows"></tbody>
           </table>
@@ -352,7 +360,7 @@ npm run dev:lan      → https://&lt;this PC's address&gt;:5443/   devices on th
           </div>
         </div>
 
-        <p class="callout">You are the <b>host</b>. Keep this tab open for the whole rideout: closing or reloading it disconnects every rider. Minimising the window is fine.</p>
+        <p class="callout" id="hostCallout">You are the <b>host</b>. Keep this tab open for the whole rideout: closing or reloading it disconnects every rider. Minimising the window is fine.</p>
       </section>
 
       <!-- ============ JOIN view ============ -->

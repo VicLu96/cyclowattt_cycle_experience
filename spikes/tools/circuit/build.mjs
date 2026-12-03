@@ -21,6 +21,8 @@ import { toLV95, toWGS84 } from './lv95.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const id = process.argv[2] ?? 'raten';
+// Overpass servers, tried in turn when one is overloaded.
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const cfg = JSON.parse(readFileSync(join(here, `${id}.json`), 'utf8'));
 const CACHE = join(here, '.cache', id);
 const OUT = join(here, '..', '..', 'web', 'public', 'circuits', id);
@@ -360,9 +362,14 @@ const osm = JSON.parse(
     await cached('landcover-osm.json', async () => {
       for (let attempt = 0; ; attempt++) {
         // Retry on server errors and on network failures alike.
-        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(overpassQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } }).catch((e) => ({ ok: false, status: e.message }));
-        if (res.ok) return new Uint8Array(await res.arrayBuffer());
-        if (attempt >= 3) throw new Error(`Overpass ${res.status}`);
+        const res = await fetch(OVERPASS[attempt % OVERPASS.length], { method: 'POST', body: `data=${encodeURIComponent(overpassQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } }).catch((e) => ({ ok: false, status: e.message }));
+        if (res.ok) {
+          const body = new Uint8Array(await res.arrayBuffer());
+          if (body[0] === 0x7b) return body; // JSON; an overloaded server may answer 200 with an XML error page
+          res.why = `no JSON: ${Buffer.from(body.slice(0, 160)).toString('utf8').replace(/\s+/g, ' ')}`;
+        }
+        log(`Overpass ${OVERPASS[attempt % OVERPASS.length]}: ${res.why ?? res.status}`);
+        if (attempt >= 5) throw new Error(`Overpass ${res.status}`);
         await new Promise((r) => setTimeout(r, 15000 * (attempt + 1)));
       }
     })
@@ -601,9 +608,14 @@ const fosm = JSON.parse(
   (
     await cached('features-osm.json', async () => {
       for (let attempt = 0; ; attempt++) {
-        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: `data=${encodeURIComponent(featureQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } }).catch((e) => ({ ok: false, status: e.message }));
-        if (res.ok) return new Uint8Array(await res.arrayBuffer());
-        if (attempt >= 3) throw new Error(`Overpass ${res.status}`);
+        const res = await fetch(OVERPASS[attempt % OVERPASS.length], { method: 'POST', body: `data=${encodeURIComponent(featureQuery)}`, headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' } }).catch((e) => ({ ok: false, status: e.message }));
+        if (res.ok) {
+          const body = new Uint8Array(await res.arrayBuffer());
+          if (body[0] === 0x7b) return body; // JSON; an overloaded server may answer 200 with an XML error page
+          res.why = `no JSON: ${Buffer.from(body.slice(0, 160)).toString('utf8').replace(/\s+/g, ' ')}`;
+        }
+        log(`Overpass ${OVERPASS[attempt % OVERPASS.length]}: ${res.why ?? res.status}`);
+        if (attempt >= 5) throw new Error(`Overpass ${res.status}`);
         await new Promise((r) => setTimeout(r, 15000 * (attempt + 1)));
       }
     })

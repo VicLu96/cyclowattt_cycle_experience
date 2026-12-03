@@ -1,7 +1,7 @@
 // The ground's look (plan 03, §6.4; milestone M2). The colour comes from the SWISSIMAGE aerial photo of each spot,
 // so fields, forest edges, villages and the lake shore are where they really are. Near the camera, a fine
-// detail pattern (and rows in fields) keeps the photo from looking blurry, and along the road a grass verge
-// covers the photo's own road. Vertex colours carry the relief shading (darker in hollows).
+// detail pattern (and rows in fields) keeps the photo from looking blurry, and along the road a verge covers the
+// photo's own road: grass in the country, pavement in villages and the city. Vertex colours carry the relief shading (darker in hollows).
 import * as THREE from 'three';
 import { vnoise } from './noise.js';
 
@@ -96,7 +96,14 @@ photo = max(vec3(0.0), mix(vec3(lum), photo, mix(1.0, 1.35, greenish)));
 photo.b *= mix(0.9, 1.0, greenish);
 vec3 groundCol = photo * mix(1.0, det, nearW);
 #ifdef USE_VERGE
-vec3 vergeCol = vec3(0.12, 0.19, 0.055) * (0.85 + 0.3 * n1);
+// Grass where the photo around the spot is green, pavement where it isn't (streets, squares, quays) and in
+// built-up areas: so no grass strip runs along city streets or over a wider real road.
+vec3 around = texture2D(uPhoto, guv, 3.0).rgb;
+float grassy = smoothstep(0.004, 0.03, around.g - max(around.r, around.b));
+#ifdef USE_LAND
+if (cls == 3.0) grassy *= 0.25;
+#endif
+vec3 vergeCol = mix(vec3(0.24, 0.235, 0.225) * (0.9 + 0.15 * n1), vec3(0.12, 0.19, 0.055) * (0.85 + 0.3 * n1), grassy);
 groundCol = mix(vergeCol, groundCol, smoothstep(5.0, 13.0, vRoad));
 #endif
 diffuseColor.rgb = groundCol;`,

@@ -221,7 +221,9 @@ export class Ride {
   #tick() {
     if (this.ended) return;
     const now = performance.now();
-    const dt = this.lastT == null ? 0.05 : Math.min(1, (now - this.lastT) / 1000);
+    // Up to 10 s at once: if the page was blocked (e.g. while the 3D world was being built), the physics catches up
+    // instead of losing the time, so nobody falls behind the others for it.
+    const dt = this.lastT == null ? 0.05 : Math.min(10, (now - this.lastT) / 1000);
     this.lastT = now;
     const src = this.card.source;
     const { power, cadence } = src ? src.read() : { power: 0, cadence: null };
@@ -230,7 +232,7 @@ export class Ride {
     this.p3.push([now, power]);
     while (this.p3[0][0] < now - 3000) this.p3.shift();
     const moving = this.startAt != null && now >= this.startAt && this.fin == null;
-    if (moving) this.#move(now, dt, power);
+    if (moving) this.#move(now, Math.min(dt, (now - this.startAt) / 1000), power); // not the time before the start
     src?.setGrade?.(moving ? this.route.gradeAt(this.d) : 0);
     this.ticks++;
     if (this.ticks % 2 === 0) this.onState(this.state());

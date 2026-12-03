@@ -14,7 +14,8 @@
     "check-fit": "node strava-fit/check-fit.mjs",
     "test:ride": "node tests/ride-core.test.mjs",
     "circuit": "node tools/circuit/build.mjs",
-    "circuit:check": "node tools/circuit/check-profile.mjs"
+    "circuit:check": "node tools/circuit/check-profile.mjs",
+    "circuit:road": "node tools/circuit/check-road.mjs"
   },
   "dependencies": {
     "nostr-tools": "2.26.1",

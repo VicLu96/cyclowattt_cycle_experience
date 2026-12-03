@@ -94,13 +94,13 @@ const goHome = () => {
   location.href = location.pathname;
 };
 $('leave').onclick = goHome;
-function enterMode(mode, code) {
+function enterMode(mode, code, query = `${mode}=${code}`) {
   stopDirectory();
   $('start').hidden = true;
   $(mode === 'host' ? 'hostView' : 'joinView').hidden = false;
   window.scrollTo(0, 0);
   $('advanced').open = false;
-  history.replaceState(null, '', `${location.pathname}?${mode}=${code}`);
+  history.replaceState(null, '', `${location.pathname}?${query}`);
   Object.assign(result, { role: mode === 'host' ? 'host' : 'rider', code });
 }
 
@@ -431,14 +431,17 @@ function hostKeys(code) {
   return keys;
 }
 
-async function host(code, rideout = findMine(code)) {
-  enterMode('host', code);
+// solo: a ride on your own (with bots if you like): the same lobby and ride, but nothing is published, no meeting
+// points are contacted and nobody can join.
+async function host(code, rideout = findMine(code), { solo = false } = {}) {
+  enterMode('host', code, solo ? 'solo=1' : undefined);
+  if (solo) rideout = null;
   const hostName = rideout?.hostName || myName();
   const hostLabel = hostName || 'Host';
   sessionStorage.setItem('cw.name', hostName);
   const keys = rideout ? rideoutKeys(rideout) : hostKeys(code);
   const hostStartedAt = Date.now(); // lets riders prefer the newest host page for this code
-  let info = rideout ? publicInfo(rideout) : sanitizeInfo({ name: `Rideout ${code}`, hostName });
+  let info = rideout ? publicInfo(rideout) : sanitizeInfo({ name: solo ? 'Solo ride' : `Rideout ${code}`, hostName });
   const isPublic = rideout?.visibility === 'public';
   const upcoming = () => (rideout?.startsAt ?? 0) > nowSec() + 60;
 
@@ -466,12 +469,22 @@ async function host(code, rideout = findMine(code)) {
     $('hostDesc').className = `desc${info.description ? '' : ' empty'}`;
     const where = isPublic ? 'Published in the rideout list' : 'Private: only people with the code or link can join';
     $('hostWhen').textContent = `${where} · ${rideout?.startsAt && upcoming() ? `starts ${fmtWhen(rideout.startsAt)}` : 'happening now'}`;
-    document.title = `Hosting: ${info.name} · CycloWattt`;
-    if (!started) $('modeLabel').textContent = `HOSTING · ${info.name}`;
+    document.title = solo ? 'Solo ride · CycloWattt' : `Hosting: ${info.name} · CycloWattt`;
+    if (!started && !solo) $('modeLabel').textContent = `HOSTING · ${info.name}`;
   }
-  setBanner('host', `HOSTING · ${info.name}`, `Code ${code} · This computer is the ride server. Getting ready…`);
+  if (solo) setBanner('host', 'SOLO RIDE', 'Just you (and your bots, if you add some) on this computer. Nothing is published.');
+  else setBanner('host', `HOSTING · ${info.name}`, `Code ${code} · This computer is the ride server. Getting ready…`);
   renderInfo();
-  $('leave').textContent = upcoming() ? 'Close lobby' : 'End rideout';
+  $('leave').textContent = solo ? 'End ride' : upcoming() ? 'Close lobby' : 'End rideout';
+  // Solo: only the power source, the route with laps and bots, and the start.
+  for (const id of ['hostInfo', 'inviteCard', 'ridersTable', 'hostCallout']) $(id).hidden = solo;
+  for (const li of $('hostSteps').children) li.hidden = solo && ['open', 'invite'].includes(li.dataset.step);
+  if (solo) {
+    $('powerCard').querySelector('.num').textContent = '1';
+    $('startTitle').innerHTML = '<span class="num">2</span>Route, bots and start';
+    $('hostSteps').querySelector('[data-step="start"]').textContent = 'Start the ride';
+    $('startBtn').textContent = 'Start the ride';
+  }
   $('hostCode').textContent = code;
   $('hostLink').value = joinLink(code);
   $('reachNote').textContent = reachNote();
@@ -519,7 +532,7 @@ async function host(code, rideout = findMine(code)) {
   });
   pollLan();
 
-  const pool = startPool();
+  const pool = solo ? null : startPool();
   const riders = new Map();
   const connectedRiders = () => [...riders.values()].filter((r) => r.status === 'connected');
   const connectedCount = () => connectedRiders().length;
@@ -612,7 +625,8 @@ async function host(code, rideout = findMine(code)) {
       setTimeout(goHome, 400);
       return;
     }
-    if (!confirm(`End "${info.name}" for everyone?${started ? ' Everyone sees the results.' : ''}${isPublic ? ' It is also removed from the list.' : ''}`)) return;
+    if (solo && !started) return goHome();
+    if (!confirm(solo ? 'End the ride and show the results?' : `End "${info.name}" for everyone?${started ? ' Everyone sees the results.' : ''}${isPublic ? ' It is also removed from the list.' : ''}`)) return;
     ended = true;
     if (isPublic) cancelListing(pool, rideout);
     else if (rideout) removeMine(rideout.id);
@@ -626,7 +640,7 @@ async function host(code, rideout = findMine(code)) {
     ride.end(results);
     $('resultsNote').textContent = `${info.name} · ${getRoute(routeId).name}`;
     $('leave').textContent = 'Back to start';
-    setBanner('host', `ENDED · ${info.name}`, 'The rideout is over. Every rider sees these results too.');
+    setBanner('host', `ENDED · ${info.name}`, solo ? 'Your ride is over.' : 'The rideout is over. Every rider sees these results too.');
   };
   $('backHome').onclick = goHome;
 
@@ -707,6 +721,7 @@ async function host(code, rideout = findMine(code)) {
     $('startBtn').disabled = started;
     let hint;
     if (started) hint = 'The rideout has started.';
+    else if (solo) hint = card.source ? 'Ready when you are: a 5-second countdown, then you ride.' : 'Connect your power source above first (or start anyway and connect it during the ride).';
     else {
       const who = !here.length ? 'Nobody has joined yet: wait for riders, or start and ride alone (riders can still join after the start).' : missing.length ? '' : `Everyone is ready: ${here.length + 1} riders.`;
       const power = missing.length ? `${missingText(missing)} You can start anyway: ${missingEffect(missing)}` : '';
@@ -758,8 +773,9 @@ async function host(code, rideout = findMine(code)) {
     window.cwRide = ride; // for testing in the console
     window.cwBots = botSim;
     card.place($('ridePowerSlot'), { compact: true });
-    $('leave').textContent = 'End rideout';
-    setBanner('host', `RIDING · ${info.name}`, `Code ${code} · You are the host: keep this tab open. Riders can still join with the code.`);
+    $('leave').textContent = solo ? 'End ride' : 'End rideout';
+    if (solo) setBanner('host', 'SOLO RIDE', `${circuitInfo(routeId)?.name ?? getRoute(routeId).name}${botRiding + botRivals ? ` with ${botRiding + botRivals} bot${botRiding + botRivals > 1 ? 's' : ''}` : ''}`);
+    else setBanner('host', `RIDING · ${info.name}`, `Code ${code} · You are the host: keep this tab open. Riders can still join with the code.`);
   };
 
   // The other riders as the host sees them right now.
@@ -813,7 +829,7 @@ async function host(code, rideout = findMine(code)) {
   }
 
   let room = null; // set once the room key is derived; announce() waits for it
-  room = await Room.open(
+  if (!solo) room = await Room.open(
     code,
     pool,
     async (msg, { from, via }) => {
@@ -884,7 +900,7 @@ async function host(code, rideout = findMine(code)) {
     },
     keys,
   );
-  log(`room kind ${room.kind}, topic ${room.topic.slice(0, 12)}…`);
+  if (room) log(`room kind ${room.kind}, topic ${room.topic.slice(0, 12)}…`);
 
   const sendBeacon = () => {
     if (isPublic && announced && !ended) pool.publish(beaconEvent(rideout, connectedCount() + 1, phaseNow() === 'lobby' ? 'lobby' : 'riding'));
@@ -906,7 +922,7 @@ async function host(code, rideout = findMine(code)) {
   setInterval(announce, 3000);
   if (isPublic) setInterval(sendBeacon, 10000);
   setInterval(async () => {
-    const n = openRelays(pool);
+    const n = pool ? openRelays(pool) : 0;
     step('hs-relays', n ? 'done' : 'active', n ? `Connected to ${n} of ${relayList().length} meeting points` : 'Connecting to meeting points…');
     if (n && !announced) announce();
     for (const r of riders.values()) if (r.status === 'connected') r.pair = await connectionInfo(r.peer.pc);
@@ -1374,6 +1390,7 @@ async function join(code, knownInfo = null) {
 }
 
 // ---- start ----------------------------------------------------------------------------------
+$('soloBtn').onclick = () => host(newCode(), null, { solo: true });
 $('join').onclick = tryJoin;
 $('joinCode').addEventListener('keydown', (e) => e.key === 'Enter' && tryJoin());
 function tryJoin() {
@@ -1388,7 +1405,8 @@ function tryJoin() {
 
 const hostParam = params.get('host') ?? (params.get('role') === 'host' ? (params.get('code') ?? '') : null);
 const joinParam = params.get('join') ?? (params.get('role') === 'rider' ? params.get('code') : null);
-if (hostParam !== null) host(hostParam.toUpperCase() || newCode());
+if (params.has('solo')) host(newCode(), null, { solo: true });
+else if (hostParam !== null) host(hostParam.toUpperCase() || newCode());
 else if (joinParam) join(joinParam.toUpperCase());
 else {
   setBanner('', 'Not in a rideout', "Join a published rideout, plan your own, or join a friend's with a code.");

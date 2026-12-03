@@ -1,13 +1,13 @@
 // CycloWattt 3D viewer (plan 03, §8; milestone M0). Shows the ride graphics without a bike, a trainer or other
 // riders: a rider rides the route on its own, and you can scrub, change speed, camera and light, and watch the numbers.
-// The circuits come from circuit packs (tools/circuit/build.mjs): the Raten loop and the Ägerisee loop.
+// The circuits come from circuit packs (tools/circuit/build.mjs): the Raten loop, the Ägerisee loop and the Zürichberg loop.
 import { createWorld, TIMES } from './world/world.js';
 import { buildTerrain, buildFarTerrain, buildWater } from './world/terrain.js';
 import { loadCircuitPack } from './world/pack.js';
 import { buildRoad } from './world/road.js';
 import { buildBranding, loadLogo, jerseyTexture } from './world/branding.js';
 import { groundMaterial } from './world/ground.js';
-import { buildBuildings, buildTrees, buildRoadside } from './world/objects.js';
+import { buildBuildings, buildTrees, buildRoadside, waterTest } from './world/objects.js';
 import { createRider } from './world/rider.js';
 import { createCameras, CAMERA_MODES } from './world/cameras.js';
 import { makePose } from './world/path.js';
@@ -21,6 +21,7 @@ const SPEEDS = [1, 2, 5, 20];
 const CIRCUITS = [
   { id: 'raten', name: 'Raten loop', pack: './circuits/raten/' },
   { id: 'aegerisee', name: 'Ägerisee loop (over the hill)', pack: './circuits/aegerisee/' },
+  { id: 'zuerich', name: 'Zürichberg loop (city)', pack: './circuits/zuerich/' },
 ];
 const params = new URLSearchParams(location.search);
 const known = (id) => CIRCUITS.some((c) => c.id === id);
@@ -133,9 +134,10 @@ if (packData?.features) {
   status('Building houses, trees and the roadside…');
   await frame();
   const tObj = performance.now();
-  const houses = buildBuildings(world.scene, packData.features.buildings, { heightAt: terrain.heightAt });
+  const wet = waterTest({ lake, landAt, heightAt: terrain.heightAt });
+  const houses = buildBuildings(world.scene, packData.features.buildings, { heightAt: terrain.heightAt, wet });
   const mid = packData.mid;
-  treesObj = buildTrees(world.scene, packData.trees ?? new Int16Array(0), { heightAt: terrain.heightAt, landAt, path, area: { minX: mid.minX, maxX: mid.maxX, minZ: mid.minZ, maxZ: mid.maxZ } });
+  treesObj = buildTrees(world.scene, packData.trees ?? new Int16Array(0), { heightAt: terrain.heightAt, landAt, path, area: { minX: mid.minX, maxX: mid.maxX, minZ: mid.minZ, maxZ: mid.maxZ }, wet });
   const side = buildRoadside(world.scene, packData.features, { path, heightAt: terrain.heightAt, landAt });
   objStats = `${houses.count} houses (${houses.gables} gabled), ${treesObj.real} + ${treesObj.count - treesObj.real} trees, ${side.counts.lamps} lamps, ${side.counts.villageSigns} village signs, ${side.counts.crossings} crossings, ${side.counts.railWays} rail ways · ${((performance.now() - tObj) / 1000).toFixed(1)} s`;
 }

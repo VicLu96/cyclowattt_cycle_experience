@@ -478,3 +478,65 @@ Your request: some bots just ride, others are competitive. They overtake, stay i
 **Checked:**
 - Node simulation on the Raten loop: a 220 W rider. The rival overtakes after ~25 s and holds 19 m for 20 minutes of steady riding, climbs included. At 275 W the gap closes from 24 m to −2 m in ~65 s; the rival drops back, recovers and attacks again ~3 minutes later.
 - In the browser (host + one rider tab, 2 riding bots + 1 rival): both tabs show the bots by name in the table and in 3D. The rival attacked the host and held 18.5 m ahead. Raising the host from 150 to 190 W (+27 %): the rival tired within ~35 s, the gap went 19.7 → 0 m in 55 s, the host passed and the rival dropped back. The results on both tabs list the bots.
+
+## 14. Zürich loop, ground under the road, nothing in the water, solo ride (2026-12-03)
+
+**Zürichberg loop** (your request: up the hill and through the city), `tools/circuit/zuerich.json`:
+- 9.3 km, 216 m of climbing, 407–610 m, steepest +14.6 % / −16.7 % over 20 m (short city ramps).
+- Route: Utoquai along Lake Zürich (start/finish) → Seefeld → Kreuzplatz → Klosbachstrasse → Bergstrasse, Hofstrasse → the forest climb on Tobelhofstrasse → Dreiwiesenstrasse → Zoo (top) → Zürichbergstrasse → Fluntern → Hochstrasse → Universitätstrasse past ETH and the University → Central → Limmatquai through the old town → Bellevue → Utoquai.
+- How the route was found:
+  - The bike router alone wanders onto promenades and footpaths where you push. The car router uses the same streets twice because of one-way streets.
+  - So it is the bike router with waypoints placed on the streets themselves (positions from OpenStreetMap). One extra point on Tobelhofstrasse keeps it off a footpath.
+- Pack: 7.6 MB:
+  - 5,787 buildings
+  - 9,325 measured trees (lidar 2025)
+  - Lake Zürich, 2.16 km²
+  - aerial photos from 2022
+- The build now tries other Overpass servers in turn and rejects their error pages (an overloaded server answered "200 OK" with an HTML page).
+
+**Ground under the road** (your report: grass in places on the road):
+- Cause: the ground is a 10 m grid of triangles, and it was only lowered within 4 m of the road's centre. A triangle that spans the road can rise through the asphalt between its corners when they sit up a slope.
+- Fix (`terrain.js`):
+  - Every road point (every metre, at five places across the asphalt) caps the three corners of the triangle it falls in at the road surface minus 12 cm.
+  - So no triangle can rise above the road anywhere.
+  - Each grid point's value depends only on the road, so neighbouring chunks agree on their shared edges.
+- Objects now stand on the ground as drawn (the capped triangles).
+- The green strip beside the road (the verge) is now grass only where the aerial photo around it is green, and pavement in villages and the city. Before, it painted grass along every street, also over a real road wider than the drawn 6 m.
+- **New check** `npm run circuit:road -- <id>` walks the road every metre (centre and both edges) against the ground mesh as drawn:
+
+| Loop | Ground above the road before | After |
+| --- | --- | --- |
+| Raten | 24 stretches of 100 m, worst +0.84 m (km 6.8) | none |
+| Ägerisee | 34 stretches, worst +1.20 m (km 9.2) | none |
+| Zürichberg | — | none |
+
+**Nothing in the water** (your request): trees and houses are left out when they stand in the water:
+- on a lake cell
+- on the shore within 20 m of the lake, where the ground lies below the water surface
+- in an OpenStreetMap water area (rivers, ponds)
+
+| Loop | Trees left out | Houses left out (mostly boathouses on lake cells) |
+| --- | --- | --- |
+| Raten | 123 | 18 |
+| Ägerisee | 269 | 38 |
+| Zürichberg | 49 | 4 |
+
+- Checked from above (drone camera) at Lake Ägeri and on Utoquai: nothing stands in the water.
+
+**Solo ride** ("Ride solo" on the start screen, or `?solo=1`):
+- The same lobby and ride without the invite part:
+  1. your power source
+  2. route, laps and bots
+  3. start
+- Nothing is published and no meeting points are contacted, so it also works when the public relays are down.
+- The results show at the end.
+
+**Group rides, joining later:**
+- If a rider's page is blocked (for example while their 3D world is built, a few seconds), the ride now catches up the full time, up to 10 s, instead of losing all but 1 s of it. The host's bots catch up the same way.
+- Before the start, nobody moves.
+- Checked: a rider who joined 12 s after the start; then their page was blocked for 4 s on purpose. They covered 34.6 m in that time, against 34.7 m expected from their speed.
+
+**Checked in the browser:**
+- the solo ride on the Zürichberg loop with 2 riding bots and 1 rival, to the results
+- a hosted group ride with a late joiner on the Zürichberg loop: results on both tabs
+- the viewer at the Zürich start, Limmatquai and the Tobelhofstrasse forest: 48 fps with 257 draw calls at the start, in the small preview pane

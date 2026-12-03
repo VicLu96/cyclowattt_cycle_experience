@@ -114,7 +114,13 @@ export function createBots({ riding = 0, rivals = 0, route }) {
    */
   function step(dt, humans, elapsed) {
     if (!(dt > 0)) return;
-    dt = Math.min(dt, 1);
+    dt = Math.min(dt, 10);
+    if (dt > 0.5) {
+      // A long gap (the host's page was blocked): catch up in short steps.
+      const n = Math.ceil(dt / 0.5);
+      for (let k = 0; k < n; k++) step(dt / n, humans, elapsed - ((n - 1 - k) * dt * 1000) / n);
+      return;
+    }
     const everyone = [...humans, ...bots];
     const t = elapsed / 1000;
     // Rivals play with riders who are riding (not those still waiting at the start line, nor those who finished).

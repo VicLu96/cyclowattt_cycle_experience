@@ -100,7 +100,48 @@ export function terrainField(path, margin, base = null) {
     out.d = d;
     return out;
   }
-  return { sample, roughDist: (x, z) => bilinear(dist, x, z) };
+
+  // Caps that keep the drawn ground under the asphalt. The ground mesh is a grid of triangles (cell m apart); a
+  // triangle that spans the road can rise through it between its corners even when every corner sits beside the
+  // road. So every road point (every metre, across the asphalt) caps the three corners of the triangle it falls
+  // in at the road surface minus a little: then no triangle can rise above the road anywhere. Deterministic per
+  // grid point, so neighbouring chunks agree on their shared edges.
+  const capCache = new Map();
+  const capKey = (i, j) => (i + 60000) * 120000 + (j + 60000);
+  function capsFor(cell) {
+    if (capCache.has(cell)) return capCache.get(cell);
+    const caps = new Map();
+    const put = (i, j, y) => {
+      const k = capKey(i, j);
+      const c = caps.get(k);
+      if (c == null || y < c) caps.set(k, y);
+    };
+    const every = Math.max(1, Math.round(1 / path.step));
+    for (let n = 0; n < path.n; n += every) {
+      const y = path.ys[n] - 0.12;
+      for (const off of [-3.4, -1.7, 0, 1.7, 3.4]) {
+        const fx = (path.xs[n] - path.tz[n] * off) / cell;
+        const fz = (path.zs[n] + path.tx[n] * off) / cell;
+        const i = Math.floor(fx);
+        const j = Math.floor(fz);
+        // The same split as lodIndices(): (i,j)-(i,j+1)-(i+1,j) and (i,j+1)-(i+1,j+1)-(i+1,j).
+        if (fx - i + (fz - j) <= 1) put(i, j, y);
+        else put(i + 1, j + 1, y);
+        put(i, j + 1, y);
+        put(i + 1, j, y);
+      }
+    }
+    capCache.set(cell, caps);
+    return caps;
+  }
+  /** The ground height at a grid point (x, z multiples of cell), kept under the road. */
+  function vertexHeight(x, z, cell, out) {
+    const h = sample(x, z, out).h;
+    const c = capsFor(cell).get(capKey(Math.round(x / cell), Math.round(z / cell)));
+    out.h = c != null && c < h ? c : h;
+    return out;
+  }
+  return { sample, vertexHeight, roughDist: (x, z) => bilinear(dist, x, z) };
 }
 
 // ---- chunks with level of detail -----------------------------------------------------------------
@@ -234,7 +275,7 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
       const D = new Float32Array(W * W);
       for (let j = 0; j < W; j++)
         for (let i = 0; i < W; i++) {
-          field.sample(ox + (i - 1) * cell, oz + (j - 1) * cell, s);
+          field.vertexHeight(ox + (i - 1) * cell, oz + (j - 1) * cell, cell, s);
           H[j * W + i] = s.h;
           D[j * W + i] = s.d;
         }
@@ -285,6 +326,26 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
       chunks.push({ mesh, cx: ox + chunk / 2, cz: oz + chunk / 2, r: chunk * 0.6, level: 0 });
     }
 
+  // The height of the ground as drawn at (x, z): the grid's triangles over the (capped) grid points.
+  const vs = { h: 0, d: 0 };
+  const vh = (i, j) => field.vertexHeight(i * cell, j * cell, cell, vs).h;
+  function meshHeight(x, z) {
+    const fx = x / cell;
+    const fz = z / cell;
+    const i = Math.floor(fx);
+    const j = Math.floor(fz);
+    const u = fx - i;
+    const v = fz - j;
+    const a = vh(i, j + 1);
+    const c = vh(i + 1, j);
+    if (u + v <= 1) {
+      const o = vh(i, j);
+      return o + u * (c - o) + v * (a - o);
+    }
+    const o = vh(i + 1, j + 1);
+    return o + (1 - u) * (a - o) + (1 - v) * (c - o);
+  }
+
   // Far ground under everything, so the edge of the land never shows against the sky (the fog hides the join).
   const far = new THREE.Mesh(new THREE.CircleGeometry(40000, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a6a2a, roughness: 1 }));
   far.position.set((b.minX + b.maxX) / 2, floorY ?? minH - 40, (b.minZ + b.maxZ) / 2);
@@ -292,7 +353,7 @@ export function buildTerrain(scene, path, { cell = 10, chunk = 1000, margin = 15
   scene.add(group);
   return {
     group,
-    heightAt: (x, z) => field.sample(x, z, s).h,
+    heightAt: (x, z) => meshHeight(x, z),
     update: lodUpdater(chunks, lods, 1500, 3500),
     stats: { chunks: chunks.length, vertices: chunks.length * V * V },
   };

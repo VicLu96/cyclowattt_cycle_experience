@@ -12,7 +12,7 @@ async function fetchBin(url) {
 }
 
 /** A height grid: 16-bit values between min and max, cell centres from (x0, z0), x east, z south. */
-function makeGrid(meta, bytes) {
+export function makeGrid(meta, bytes) {
   const q = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
   const h = new Float32Array(q.length);
   const span = meta.max - meta.min;

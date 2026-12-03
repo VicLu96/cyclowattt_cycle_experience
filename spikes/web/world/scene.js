@@ -4,7 +4,7 @@
 import { buildTerrain, buildFarTerrain, buildWater } from './terrain.js';
 import { groundMaterial } from './ground.js';
 import { buildRoad } from './road.js';
-import { buildBuildings, buildTrees, buildRoadside } from './objects.js';
+import { buildBuildings, buildTrees, buildRoadside, waterTest } from './objects.js';
 import { buildBranding } from './branding.js';
 
 export async function buildCircuitScene(world, pack, { status = () => {}, frame = async () => {} } = {}) {
@@ -27,8 +27,9 @@ export async function buildCircuitScene(world, pack, { status = () => {}, frame 
   if (pack.features) {
     await status('Building houses, trees and the roadside…');
     await frame();
-    buildBuildings(world.scene, pack.features.buildings, { heightAt: terrain.heightAt });
-    trees = buildTrees(world.scene, pack.trees ?? new Int16Array(0), { heightAt: terrain.heightAt, landAt, path, area });
+    const wet = waterTest({ lake, landAt, heightAt: terrain.heightAt });
+    buildBuildings(world.scene, pack.features.buildings, { heightAt: terrain.heightAt, wet });
+    trees = buildTrees(world.scene, pack.trees ?? new Int16Array(0), { heightAt: terrain.heightAt, landAt, path, area, wet });
     buildRoadside(world.scene, pack.features, { path, heightAt: terrain.heightAt, landAt });
   }
   await buildBranding(world.scene, { path, route, heightAt: terrain.heightAt, lake, landAt, maxAniso: aniso });

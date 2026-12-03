@@ -81,6 +81,7 @@ Their code is a single file with many themes (seasons, Christmas, coast). We tak
 - After the waypoint near Raten was moved, it has no out-and-back.
 - It runs from Oberägeri along the lake road to Morgarten (lake on your right), up to Sattel and Rothenthurm, across the Altmatt to Biberbrugg, over the Raten pass and down through Alosen.
 - The Ägerisee version over the hill stays as a **second circuit**: you liked it. Both are in the viewer.
+- **Third circuit (2026-12-03): the Zürichberg loop** through the city (9.3 km, 216 m, 407–610 m): Utoquai, Seefeld, Hottingen, the forest on Tobelhofstrasse to the Zoo, Fluntern, ETH and the University, Central, Limmatquai. See results §14.
 - It fits all of the above, on public roads that are popular with cyclists.
 - The data area is about 7 × 4 km, plus the horizon.
 - The exact length and climbing come out of the first pipeline run.

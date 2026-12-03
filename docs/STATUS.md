@@ -1,11 +1,11 @@
 # CycloWattt — status and how to continue
 
-Last updated: 2026-12-03, after the bots in the real ride (riding bots and rivals). This file is the hand-over point: read it first when picking the work up again.
+Last updated: 2026-12-03, after the Zürichberg loop, the ground-under-road and water fixes, and the solo ride. This file is the hand-over point: read it first when picking the work up again.
 
 ## Live
 
-- **Rideouts app:** https://viclu96.github.io/cyclowattt_cycle_experience/ (plan, publish, join, power source, host start, ride with drafting, results)
-- **3D viewer:** https://viclu96.github.io/cyclowattt_cycle_experience/viewer.html (Raten loop, Ägerisee loop as the second circuit, formula test routes)
+- **Rideouts app:** https://viclu96.github.io/cyclowattt_cycle_experience/ (solo ride; plan, publish, join, power source, host start, ride with drafting and bots, results)
+- **3D viewer:** https://viclu96.github.io/cyclowattt_cycle_experience/viewer.html (Raten loop, Ägerisee loop, Zürichberg loop)
 - **Repo:** https://github.com/VicLu96/cyclowattt_cycle_experience. Every push to `main` deploys via `.github/workflows/pages.yml`.
   - Sometimes the push doesn't start the workflow. Check `gh run list`; if no run started, use `gh workflow run pages.yml --ref main`.
 
@@ -24,8 +24,9 @@ Last updated: 2026-12-03, after the bots in the real ride (riding bots and rival
 | M6 (first version) | The 3D world in the real ride: circuits in the host's route list (Raten default), route profile from the pack drives physics + trainer, world built in the lobby, 3D view above the numbers with all riders and name tags, plain-view fallback | `lib/circuits.js`, `world/rideworld.js`, `world/scene.js`, `ride.js` (#start3d), `app.js` (prepareWorld) |
 | M4 + laps | Laps (1–5) on circuits; all other riders drawn as one instanced crowd (~33 draw calls for any group size); bots in the viewer with drafting; side and cinematic cameras; only the two Ägerisee circuits in the lists | `world/crowd.js`, `world/cameras.js`, `lib/routes.js` (`withLaps`), `viewer.js` |
 | Bots in the ride | Host picks riding bots (0/2/5/10) and rivals (0–3) in the lobby; the host simulates them and sends them to everyone. Rivals overtake, hold 15–35 m ahead, tire when chased, drop back and attack again | `lib/bots.js`, `app.js` (`stepBots`), results §13 |
+| Zürich, ground, water, solo | Zürichberg loop (9.3 km, 216 m, through the city); ground can no longer rise through the road (checked every metre on all loops); no trees or houses in the water; verge is pavement in towns; solo ride without relays; late joiners and blocked pages catch up | `tools/circuit/zuerich.json`, `check-road.mjs`, `world/terrain.js`, `world/ground.js`, `world/objects.js` (`waterTest`), `app.js` (`solo`), results §14 |
 
-Results and numbers: `docs/02_phase0_spike_results.md` §§5–13. Plans: `docs/01_implementation_plan.md` (decision log §12, backlog §13), `docs/03_ride_graphics_plan.md` (graphics; milestones §10).
+Results and numbers: `docs/02_phase0_spike_results.md` §§5–14. Plans: `docs/01_implementation_plan.md` (decision log §12, backlog §13), `docs/03_ride_graphics_plan.md` (graphics; milestones §10).
 
 ## M3 notes (done as a first version; kept for reference)
 
@@ -65,7 +66,7 @@ Asked for by Victor: "add the houses, trees and everything that is next to the s
   - building heights from swissSURFACE3D minus swissALTI3D
   - better tree models (billboards beyond ~200 m)
   - hedges and fences beyond OSM, benches and fountains, kerbs and pavements in villages
-- Follow-ups: late joiners build the world during their ride; the viewer could use `world/scene.js` too; bots: tune the rivals after a real ride on a trainer (strength, gaps, how fast they tire).
+- Follow-ups: a host reload mid-ride still sends everyone back to the lobby; the viewer could use `world/scene.js` too; bots: tune the rivals after a real ride on a trainer (strength, gaps, how fast they tire).
 - M7: quality presets, mobile check, screenshot test bench.
 
 ## Open questions for Victor
@@ -84,6 +85,7 @@ npm install
 npm run dev                      # http://localhost:5173/ (app) and /viewer.html
 npm run circuit -- raten         # rebuild a circuit pack (downloads cached in tools/circuit/.cache)
 npm run circuit:check -- raten   # compare the road profile with swisstopo's profile service
+npm run circuit:road -- raten    # ground never above the road; trees and houses left out of the water
 npm run test:ride                # physics, routes, Bluetooth parsers
 npm run build                    # static site into spikes/dist (what Pages serves)
 ```

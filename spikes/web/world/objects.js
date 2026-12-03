@@ -170,18 +170,36 @@ function addWalls(batch, ring, base, top, col, windows) {
   }
 }
 
-export function buildBuildings(scene, buildings, { heightAt }) {
+/**
+ * Is (x, z) in the water? On the lake (its 10 m cells), on the lake shore where the drawn ground lies below the
+ * water surface, or (with rivers) in an OpenStreetMap water area such as a river or pond.
+ */
+export function waterTest({ lake = null, landAt = null, heightAt }) {
+  const nearLake = (x, z) => {
+    for (let dx = -20; dx <= 20; dx += 10) for (let dz = -20; dz <= 20; dz += 10) if (lake.at(x + dx, z + dz)) return true;
+    return false;
+  };
+  return (x, z) => (lake != null && (lake.at(x, z) || (nearLake(x, z) && heightAt(x, z) < lake.level + 0.1))) || landAt?.(x, z) === 4;
+}
+
+/** Houses; wet(x, z) (optional) leaves out those standing in the water. */
+export function buildBuildings(scene, buildings, { heightAt, wet = null }) {
   const tex = wallTexture();
   const mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide });
   const batches = new Map();
   const col = new THREE.Color();
   const roofCol = new THREE.Color();
   let gables = 0;
+  let skipped = 0;
   buildings.forEach((b, i) => {
     let ring = b.p;
     const area = polyArea(ring);
     const cx = ring.reduce((s, q) => s + q[0], 0) / ring.length;
     const cz = ring.reduce((s, q) => s + q[1], 0) / ring.length;
+    if (wet && wet(cx, cz)) {
+      skipped++;
+      return;
+    }
     const ground = Math.min(...ring.map(([x, z]) => heightAt(x, z)));
     const base = ground - 0.4;
     const wallH = wallHeight(b, i);
@@ -238,7 +256,7 @@ export function buildBuildings(scene, buildings, { heightAt }) {
     group.add(m);
   }
   scene.add(group);
-  return { group, count: buildings.length, gables, chunks: batches.size };
+  return { group, count: buildings.length - skipped, skipped, gables, chunks: batches.size };
 }
 
 // ---- trees -------------------------------------------------------------------------------------
@@ -259,9 +277,10 @@ function treeGeometry(kind) {
  * trees: Int16Array [x·2, z·2, h·4, …] of real tree tops near the road. Forest further out is filled from the
  * land cover (class 1) between 150 and 450 m from the road. update(camera) hides chunks beyond `far` metres.
  */
-export function buildTrees(scene, trees, { heightAt, landAt, path, area, far = 600 }) {
-  const list = [];
+export function buildTrees(scene, trees, { heightAt, landAt, path, area, far = 600, wet = null }) {
+  let list = [];
   for (let k = 0; k < trees.length; k += 3) list.push([trees[k] / 2, trees[k + 1] / 2, trees[k + 2] / 4]);
+  if (wet) list = list.filter(([x, z]) => !wet(x, z)); // no trees standing in the water
   const real = list.length;
   // Forest beyond the measured corridor, from the land cover, so forests don't end abruptly at 150 m.
   if (landAt && area) {
@@ -272,7 +291,7 @@ export function buildTrees(scene, trees, { heightAt, landAt, path, area, far = 6
         i++;
         const jx = x + (rand(i, 5) - 0.5) * 11;
         const jz = z + (rand(i, 6) - 0.5) * 11;
-        if (landAt(jx, jz) !== 1) continue;
+        if (landAt(jx, jz) !== 1 || (wet && wet(jx, jz))) continue;
         const d = dist(jx, jz);
         if (d >= 150 && d < 450) list.push([jx, jz, 18 + rand(i, 7) * 14]);
       }
