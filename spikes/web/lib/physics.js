@@ -44,3 +44,10 @@ export function speedStep(v, { power, grade, massKg, kDraft = 1, altM = 0 }, dt)
   const eKin = 0.5 * mEff * v * v + (ETA * Math.max(0, power) - force * Math.max(v, 0.3)) * dt;
   return Math.sqrt((2 * Math.max(0, eKin)) / mEff);
 }
+
+/** Power needed to hold speed v (steady state), e.g. to show what a bot is pushing. */
+export function powerFor(v, { grade, massKg, kDraft = 1, altM = 0 }) {
+  const theta = Math.atan(grade);
+  const force = massKg * G * Math.sin(theta) + CRR * massKg * G * Math.cos(theta) + 0.5 * airDensity(altM) * CDA * kDraft * v * v;
+  return Math.max(0, Math.round((force * v) / ETA));
+}

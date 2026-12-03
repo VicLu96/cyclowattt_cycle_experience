@@ -10,6 +10,7 @@ import QRCode from 'qrcode';
 import { setupPowerCard, Ride, COUNTDOWN_MS, rankEntries, deviceLabel, sanitizeDevice, isReady, fmtTime } from './ride.js';
 import { ROUTES, DEFAULT_ROUTE, getRoute } from './lib/routes.js';
 import { CIRCUITS, isCircuit, circuitInfo, ensureCircuitRoute } from './lib/circuits.js';
+import { createBots } from './lib/bots.js';
 
 // Build a circuit's 3D world in the lobby, while everyone waits (it takes a few seconds and blocks the page), so the
 // ride can switch it on at once at the start. Progress shows at the bottom of the power card.
@@ -451,6 +452,12 @@ async function host(code, rideout = findMine(code)) {
   const savedRoute = localStorage.getItem('cw.route');
   let routeId = isCircuit(savedRoute) ? savedRoute : CIRCUITS[0].id;
   let laps = Math.min(5, Math.max(1, Number(localStorage.getItem('cw.laps')) || 1)); // circuits only
+  // Bots: this tab simulates them and sends them to everyone with the other riders.
+  const pick = (key, allowed) => (allowed.includes(Number(localStorage.getItem(key))) ? Number(localStorage.getItem(key)) : 0);
+  let botRiding = pick('cw.bots', [0, 2, 5, 10]);
+  let botRivals = pick('cw.rivals', [0, 1, 2, 3]);
+  let botSim = null; // { bots, step } once the ride starts
+  let botT = null; // performance.now() of the last bot step
   const phaseNow = () => (ended ? 'ended' : !started ? 'lobby' : performance.now() < startAt ? 'countdown' : 'riding');
 
   function renderInfo() {
@@ -567,6 +574,23 @@ async function host(code, rideout = findMine(code)) {
     showRoute();
     broadcastLobby();
   };
+  const showBots = () => {
+    $('botsSel').value = String(botRiding);
+    $('rivalsSel').value = String(botRivals);
+    $('botsSel').disabled = $('rivalsSel').disabled = started;
+    $('botsAbout').textContent =
+      'Riding bots ride at their own pace (150–270 W); you can draft behind them. ' +
+      'A rival picks a rider, overtakes and stays 15–35 m in front. Chase it: ride harder than usual and it tires, the gap closes slowly and you get past. ' +
+      'It drops back, recovers and attacks again a few minutes later. Everyone sees the same bots.';
+  };
+  showBots();
+  $('botsSel').onchange = $('rivalsSel').onchange = () => {
+    botRiding = Number($('botsSel').value) || 0;
+    botRivals = Number($('rivalsSel').value) || 0;
+    localStorage.setItem('cw.bots', String(botRiding));
+    localStorage.setItem('cw.rivals', String(botRivals));
+    broadcastLobby();
+  };
 
   // What every rider's lobby shows: who's here, whose power source is connected, the route, and the phase.
   const lobbyMsg = () => ({
@@ -574,6 +598,7 @@ async function host(code, rideout = findMine(code)) {
     phase: phaseNow(),
     route: routeId,
     laps: isCircuit(routeId) ? laps : 1,
+    bots: { riding: botRiding, rivals: botRivals },
     elapsedMs: started ? Math.round(performance.now() - startAt) : null,
     riders: [{ id: 'host', name: hostLabel, host: true, device: card.describe() }, ...connectedRiders().map((r) => ({ id: r.id, name: r.name || 'Rider', device: r.device }))],
   });
@@ -728,7 +753,10 @@ async function host(code, rideout = findMine(code)) {
     $('hostView').hidden = true;
     ride = new Ride({ routeId, laps: isCircuit(routeId) ? laps : 1, meId: 'host', card, isHost: true, others: hostOthers, onState: sendSnapshot });
     ride.start(startAt);
+    if (botRiding + botRivals) botSim = createBots({ riding: botRiding, rivals: botRivals, route: ride.route });
+    showBots();
     window.cwRide = ride; // for testing in the console
+    window.cwBots = botSim;
     card.place($('ridePowerSlot'), { compact: true });
     $('leave').textContent = 'End rideout';
     setBanner('host', `RIDING · ${info.name}`, `Code ${code} · You are the host: keep this tab open. Riders can still join with the code.`);
@@ -737,17 +765,33 @@ async function host(code, rideout = findMine(code)) {
   // The other riders as the host sees them right now.
   const hostOthers = () => {
     const now = performance.now();
-    return [...riders.values()]
-      .filter((r) => r.state)
-      .map((r) => ({ id: r.id, name: r.name || 'Rider', d: extrapolate(r.state, now), v: r.state.v, p: r.state.p, fin: r.state.fin, gone: r.status !== 'connected' }));
+    const ahead = botT == null ? 0 : (now - botT) / 1000; // the bots move at 10 Hz; draw them in between
+    return [
+      ...[...riders.values()]
+        .filter((r) => r.state)
+        .map((r) => ({ id: r.id, name: r.name || 'Rider', d: extrapolate(r.state, now), v: r.state.v, p: r.state.p, fin: r.state.fin, gone: r.status !== 'connected' })),
+      ...(botSim?.bots ?? []).map((b) => ({ id: b.id, name: b.name, d: b.fin != null ? b.d : b.d + b.v * ahead, v: b.v, p: b.p, fin: b.fin, bot: true })),
+    ];
   };
+
+  // Move the bots up to now (called with every snapshot, 10 Hz, once the clock has started).
+  function stepBots(me, now) {
+    if (!botSim || now < startAt) return;
+    const dt = botT == null ? 0 : (now - botT) / 1000;
+    botT = now;
+    const humans = [{ id: 'host', d: me.d, v: me.v, p: me.p, fin: me.fin }];
+    for (const r of connectedRiders()) if (r.state) humans.push({ id: r.id, d: extrapolate(r.state, now), v: r.state.v, p: r.state.p, fin: r.state.fin });
+    botSim.step(dt, humans, now - startAt);
+  }
 
   // 10 Hz, from the host's own ride clock (a Worker, so it keeps going in a hidden window): one snapshot of
   // everyone, serialized once and sent to every rider.
   function sendSnapshot(me) {
     const now = performance.now();
+    stepBots(me, now);
     const list = [{ id: 'host', d: me.d, v: me.v, p: me.p, f: me.fin, a: 0 }];
     for (const r of connectedRiders()) if (r.state) list.push({ id: r.id, d: r.state.d, v: r.state.v, p: r.state.p, f: r.state.fin, a: Math.round(now - r.state.at) });
+    for (const b of botSim?.bots ?? []) list.push({ id: b.id, d: Math.round(b.d * 10) / 10, v: Math.round(b.v * 100) / 100, p: b.p, f: b.fin, a: 0, n: b.name, b: 1 });
     const text = JSON.stringify({ t: 'snap', r: list });
     for (const r of riders.values()) {
       if (r.peer.state.readyState !== 'open') continue;
@@ -764,6 +808,7 @@ async function host(code, rideout = findMine(code)) {
     return rankEntries([
       { id: 'host', name: hostLabel, d: me.d, fin: me.fin },
       ...[...riders.values()].filter((r) => r.state).map((r) => ({ id: r.id, name: r.name || 'Rider', d: r.state.d, fin: r.state.fin })),
+      ...(botSim?.bots ?? []).map((b) => ({ id: b.id, name: b.name, d: b.d, fin: b.fin })),
     ]).map(({ id, name, d, fin }) => ({ id, name, d: Math.round(d), fin }));
   }
 
@@ -917,6 +962,7 @@ async function join(code, knownInfo = null) {
   let waitingLong = false;
   let phase = null; // host's phase: lobby | countdown | riding | ended
   let lobby = [];
+  let lobbyBots = { riding: 0, rivals: 0 }; // bots the host will bring along
   let routeId = DEFAULT_ROUTE;
   let rideStartLocal = null; // performance.now() of the ride's start, on this computer's clock
   let ride = null;
@@ -1180,6 +1226,7 @@ async function join(code, knownInfo = null) {
         if (card.source) prepareWorld(routeId); // and build its 3D world
       }
     }
+    lobbyBots = { riding: Math.min(10, Math.max(0, Math.round(num(m.bots?.riding)))), rivals: Math.min(3, Math.max(0, Math.round(num(m.bots?.rivals)))) };
     if (Array.isArray(m.riders))
       lobby = m.riders.slice(0, 200).map((r) => ({ id: String(r.id), name: String(r.name ?? '').slice(0, LIMITS.hostName) || 'Rider', host: !!r.host, device: sanitizeDevice(r.device) }));
     if (Number.isFinite(m.elapsedMs)) rideStartLocal = performance.now() - m.elapsedMs;
@@ -1195,7 +1242,15 @@ async function join(code, knownInfo = null) {
       others.clear();
       for (const e of m.r.slice(0, 200)) {
         if (String(e.id) === riderId) continue;
-        others.set(String(e.id), { d: num(e.d), v: num(e.v), p: Math.round(num(e.p)), fin: Number.isFinite(e.f) ? e.f : null, at: now - num(e.a) });
+        others.set(String(e.id), {
+          d: num(e.d),
+          v: num(e.v),
+          p: Math.round(num(e.p)),
+          fin: Number.isFinite(e.f) ? e.f : null,
+          at: now - num(e.a),
+          name: typeof e.n === 'string' ? e.n.slice(0, LIMITS.hostName) : null, // bots carry their name
+          bot: !!e.b,
+        });
       }
     }
   }
@@ -1215,6 +1270,13 @@ async function join(code, knownInfo = null) {
         return li;
       }),
     );
+    const { riding: nb, rivals: nr } = lobbyBots;
+    if (nb + nr) {
+      const parts = [nb ? `${nb} riding bot${nb > 1 ? 's' : ''}` : '', nr ? `${nr} rival${nr > 1 ? 's' : ''} (they overtake and stay just ahead: chase them)` : ''].filter(Boolean);
+      const li = el('li');
+      li.append(el('span', 'who', `+ ${parts.join(' and ')}`), el('span', 'hint', 'simulated by the host'));
+      $('lobbyList').append(li);
+    }
     const hostLabel = lobby.find((r) => r.host)?.name || hostName || 'the host';
     const box = $('jWait');
     box.replaceChildren();
@@ -1270,7 +1332,7 @@ async function join(code, knownInfo = null) {
       others: () => {
         const now = performance.now();
         const names = new Map(lobby.map((r) => [r.id, r.name]));
-        return [...others.entries()].map(([id, s]) => ({ id, name: names.get(id) ?? 'Rider', d: extrapolate(s, now), v: s.v, p: s.p, fin: s.fin }));
+        return [...others.entries()].map(([id, s]) => ({ id, name: names.get(id) ?? s.name ?? 'Rider', d: extrapolate(s, now), v: s.v, p: s.p, fin: s.fin, bot: s.bot }));
       },
       onState: (s) => {
         if (connected && peer?.state.readyState === 'open') {

@@ -447,3 +447,34 @@ Pipeline: `spikes/tools/circuit/build.mjs` (`npm run circuit -- aegerisee`), con
 - **With 20 bots** on the lake road: 60 fps, 0.89 M triangles, 342 draw calls (the crowd's ~33 parts count twice with shadows).
 
 **Cameras:** chase, first person, **side** (across the road, looking back at the group), drone, and **cinematic** (switches between chase, side, a high view and first person every 8–12 s). In the ride, the Camera button cycles chase → first person → side.
+
+## 13. Bots in the ride: riding bots and rivals (2026-12-03)
+
+Your request: some bots just ride, others are competitive. They overtake, stay in front so you can chase, the gap closes slowly, and you can overtake them again.
+
+**In the lobby:** next to route and laps, the host picks **riding bots** (none / 2 / 5 / 10) and **rivals** (none / 1 / 2 / 3). The choice is remembered. Riders see "+ 2 riding bots and 1 rival" in their lobby list.
+
+**How it works (`lib/bots.js`):**
+- The host's tab simulates the bots at 10 Hz with every snapshot and sends them like riders (with their name). Everyone sees the same bots in 3D, in the rider table and in the results, and can draft behind them.
+- The host's own view moves them smoothly between steps. A finished rider stops waiting for bots ("everyone has finished" ignores them).
+- **Riding bots:** their own strength (150–270 W, slowly varying, +8 % on climbs), the same physics and drafting as everyone. Names like "Reto (bot)".
+- **Rivals** ("Luca (rival)"): each picks a human rider and plays with them:
+
+| State | What the rival does |
+| --- | --- |
+| wait | 20–35 s after the start (several rivals one after the other): rides a little slower than its rider |
+| attack | comes up from behind 4–5 km/h faster and overtakes |
+| hold | stays 15–35 m in front and answers every change of speed |
+| drop | once passed (3 m), falls back 50 m |
+| recover | 20–45 s just under its rider's speed, then attacks again |
+
+- **Chasing:** the rival compares its rider's power over the last ~5 s with their usual power (~90 s average). While the rider pushes more than 6 % harder, the rival tires; the harder the push, the faster. As it tires it gives up its gap bit by bit.
+  - At +25 % the gap closes in about a minute and you get past. Under 10 m you get its draft, which helps.
+  - Ease off before you pass and it recovers and pulls the gap open again.
+  - On climbs you naturally push harder, so climbs are where gaps close.
+- The speed changes are limited (+0.4 / −0.6 m/s²), so the bots move like riders. Their shown power is what their speed needs (smoothed like a 3 s average).
+- When its rider has finished or left, a rival rides on like a riding bot. Riders still waiting at the start line are not picked.
+
+**Checked:**
+- Node simulation on the Raten loop: a 220 W rider. The rival overtakes after ~25 s and holds 19 m for 20 minutes of steady riding, climbs included. At 275 W the gap closes from 24 m to −2 m in ~65 s; the rival drops back, recovers and attacks again ~3 minutes later.
+- In the browser (host + one rider tab, 2 riding bots + 1 rival): both tabs show the bots by name in the table and in 3D. The rival attacked the host and held 18.5 m ahead. Raising the host from 150 to 190 W (+27 %): the rival tired within ~35 s, the gap went 19.7 → 0 m in 55 s, the host passed and the rival dropped back. The results on both tabs list the bots.

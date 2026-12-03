@@ -1,6 +1,6 @@
 # CycloWattt — status and how to continue
 
-Last updated: 2026-12-03, after M4 (laps, group riders, bots, cameras) and the cleanup to two circuits. This file is the hand-over point: read it first when picking the work up again.
+Last updated: 2026-12-03, after the bots in the real ride (riding bots and rivals). This file is the hand-over point: read it first when picking the work up again.
 
 ## Live
 
@@ -23,8 +23,9 @@ Last updated: 2026-12-03, after M4 (laps, group riders, bots, cameras) and the c
 | M3 (first version) | 2,268 houses with gable or flat roofs, 16,755 measured trees + 23k forest fill, railway, fences, lamps, bus stops, zebra crossings, village signs | `world/objects.js`, pipeline stage 7 (OSM features + NFI vegetation height model) |
 | M6 (first version) | The 3D world in the real ride: circuits in the host's route list (Raten default), route profile from the pack drives physics + trainer, world built in the lobby, 3D view above the numbers with all riders and name tags, plain-view fallback | `lib/circuits.js`, `world/rideworld.js`, `world/scene.js`, `ride.js` (#start3d), `app.js` (prepareWorld) |
 | M4 + laps | Laps (1–5) on circuits; all other riders drawn as one instanced crowd (~33 draw calls for any group size); bots in the viewer with drafting; side and cinematic cameras; only the two Ägerisee circuits in the lists | `world/crowd.js`, `world/cameras.js`, `lib/routes.js` (`withLaps`), `viewer.js` |
+| Bots in the ride | Host picks riding bots (0/2/5/10) and rivals (0–3) in the lobby; the host simulates them and sends them to everyone. Rivals overtake, hold 15–35 m ahead, tire when chased, drop back and attack again | `lib/bots.js`, `app.js` (`stepBots`), results §13 |
 
-Results and numbers: `docs/02_phase0_spike_results.md` §§5–9. Plans: `docs/01_implementation_plan.md` (decision log §12, backlog §13), `docs/03_ride_graphics_plan.md` (graphics; milestones §10).
+Results and numbers: `docs/02_phase0_spike_results.md` §§5–13. Plans: `docs/01_implementation_plan.md` (decision log §12, backlog §13), `docs/03_ride_graphics_plan.md` (graphics; milestones §10).
 
 ## M3 notes (done as a first version; kept for reference)
 
@@ -64,7 +65,7 @@ Asked for by Victor: "add the houses, trees and everything that is next to the s
   - building heights from swissSURFACE3D minus swissALTI3D
   - better tree models (billboards beyond ~200 m)
   - hedges and fences beyond OSM, benches and fountains, kerbs and pavements in villages
-- Follow-ups: late joiners build the world during their ride; the viewer could use `world/scene.js` too; bots in a real ride (for training alone).
+- Follow-ups: late joiners build the world during their ride; the viewer could use `world/scene.js` too; bots: tune the rivals after a real ride on a trainer (strength, gaps, how fast they tire).
 - M7: quality presets, mobile check, screenshot test bench.
 
 ## Open questions for Victor

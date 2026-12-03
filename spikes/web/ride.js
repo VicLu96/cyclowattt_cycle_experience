@@ -296,7 +296,7 @@ export class Ride {
     else if (src.status !== 'connected') [text, cls] = ['Your device dropped out. Reconnecting… (see the box below)', 'callout error'];
     else if (counting) text = 'Get ready: the rideout starts when the countdown reaches zero.';
     else if (this.fin != null) {
-      const allDone = ranked.every((e) => e.fin != null || e.gone);
+      const allDone = ranked.every((e) => e.fin != null || e.gone || e.bot);
       text = `You finished in ${fmtTime(this.fin)}, ${ordinal(myPos)} of ${ranked.length}. `;
       text += this.isHost
         ? allDone
@@ -373,7 +373,7 @@ export class Ride {
       const y = Y(r.eleAt(e.d)) - 6;
       g.beginPath();
       g.arc(x, y, e.me ? 6 : 4.5, 0, 2 * Math.PI);
-      g.fillStyle = e.me ? accent : e.gone ? 'rgba(128,128,128,0.5)' : '#e08a00';
+      g.fillStyle = e.me ? accent : e.gone ? 'rgba(128,128,128,0.5)' : e.bot ? '#b0b6c0' : '#e08a00';
       g.fill();
       if (e.me) {
         g.fillStyle = accent;
