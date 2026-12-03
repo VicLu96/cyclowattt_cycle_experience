@@ -1,9 +1,7 @@
 // CycloWattt 3D viewer (plan 03, §8; milestone M0). Shows the ride graphics without a bike, a trainer or other
 // riders: a rider rides the route on its own, and you can scrub, change speed, camera and light, and watch the numbers.
-// Circuits with real terrain come from circuit packs (tools/circuit/build.mjs); the formula test routes from M0
-// are still offered for comparison.
+// The circuits come from circuit packs (tools/circuit/build.mjs): the Raten loop and the Ägerisee loop.
 import { createWorld, TIMES } from './world/world.js';
-import { syntheticCircuit } from './world/synthetic.js';
 import { buildTerrain, buildFarTerrain, buildWater } from './world/terrain.js';
 import { loadCircuitPack } from './world/pack.js';
 import { buildRoad } from './world/road.js';
@@ -13,19 +11,19 @@ import { buildBuildings, buildTrees, buildRoadside } from './world/objects.js';
 import { createRider } from './world/rider.js';
 import { createCameras, CAMERA_MODES } from './world/cameras.js';
 import { makePose } from './world/path.js';
-import { speedStep } from './lib/physics.js';
-import { ROUTES } from './lib/routes.js';
+import { speedStep, draftFactor } from './lib/physics.js';
+import { createCrowd } from './world/crowd.js';
 
 const $ = (id) => document.getElementById(id);
 // Let the loading text paint between steps; in a hidden window no frame comes, so go on after 100 ms anyway.
 const frame = () => Promise.race([new Promise((r) => requestAnimationFrame(() => r())), new Promise((r) => setTimeout(r, 100))]);
 const SPEEDS = [1, 2, 5, 20];
 const CIRCUITS = [
-  { id: 'raten', name: 'Raten loop (real terrain)', pack: './circuits/raten/' },
-  { id: 'aegerisee', name: 'Ägerisee loop, over the hill (second circuit)', pack: './circuits/aegerisee/' },
+  { id: 'raten', name: 'Raten loop', pack: './circuits/raten/' },
+  { id: 'aegerisee', name: 'Ägerisee loop (over the hill)', pack: './circuits/aegerisee/' },
 ];
 const params = new URLSearchParams(location.search);
-const known = (id) => CIRCUITS.some((c) => c.id === id) || ROUTES.some((r) => r.id === id);
+const known = (id) => CIRCUITS.some((c) => c.id === id);
 const state = {
   route: known(params.get('route')) ? params.get('route') : CIRCUITS[0].id,
   d: Math.max(0, Number(params.get('d')) || 0),
@@ -34,6 +32,7 @@ const state = {
   tod: TIMES[params.get('tod')] ? params.get('tod') : 'golden',
   playing: params.get('play') !== '0',
   watts: Math.min(450, Math.max(50, Number(params.get('w')) || 200)),
+  bots: [0, 5, 10, 20].includes(Number(params.get('bots'))) ? Number(params.get('bots')) : 0,
 };
 const MASS = 83; // rider + bike, kg
 
@@ -41,13 +40,13 @@ const MASS = 83; // rider + bike, kg
 const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
 $('route').append(
   ...CIRCUITS.map((c) => option(c.id, c.name)),
-  ...ROUTES.map((r) => option(r.id, `Test: ${r.name} (${(r.length / 1000).toFixed(r.length < 10000 ? 1 : 0)} km)`)),
 );
 $('cam').append(...Object.entries(CAMERA_MODES).map(([k, v]) => option(k, v)));
 $('tod').append(...Object.entries(TIMES).map(([k, v]) => option(k, v.label)));
 $('route').value = state.route;
 $('cam').value = state.cam;
 $('tod').value = state.tod;
+$('bots').value = String(state.bots);
 $('watts').value = state.watts;
 $('wattsV').textContent = state.watts;
 $('speeds').append(
@@ -124,15 +123,6 @@ if (packDef) {
   world.scene.fog.density = 0.00011; // real mountains on the horizon: much thinner haze than the test routes
   extraTris = `far ring ${ring.chunks} chunks${water ? `, lake ${water.quads} quads` : ''}`;
   circuit = { name: pack.meta.name, about: pack.meta.about, route: pack.route, path: pack.path, credits: pack.meta.credits };
-} else {
-  status('Laying out the road…');
-  await frame();
-  circuit = syntheticCircuit(state.route);
-  status('Building the landscape…');
-  await frame();
-  const tTerrain = performance.now();
-  terrain = buildTerrain(world.scene, circuit.path);
-  terrainMs = performance.now() - tTerrain;
 }
 const path = circuit.path;
 buildRoad(world.scene, path, { maxAniso: world.renderer.capabilities.getMaxAnisotropy(), skipPost: landAt ? (x, z) => landAt(x, z) === 3 : null });
@@ -152,7 +142,23 @@ if (packData?.features) {
 status('Putting up the CYCLOWATT boards…');
 await frame();
 const brand = await buildBranding(world.scene, { path, route: circuit.route, heightAt: terrain.heightAt, lake, landAt, maxAniso: world.renderer.capabilities.getMaxAnisotropy() });
-const rider = createRider({ jerseyMap: jerseyTexture(await loadLogo(), world.renderer.capabilities.getMaxAnisotropy()) }); // the CYCLOWATT jersey
+const jersey = jerseyTexture(await loadLogo(), world.renderer.capabilities.getMaxAnisotropy()); // the CYCLOWATT jersey
+const rider = createRider({ jerseyMap: jersey });
+// Bot riders (M4): a group around you with the same physics and drafting, drawn as one crowd (crowd.js).
+const crowd = createCrowd(world.scene, { jerseyMap: jersey });
+let bots = [];
+function placeBots() {
+  const lanes = [0.5, 2.1, 0.9, 1.7, 1.3];
+  bots = Array.from({ length: state.bots }, (_, i) => ({
+    id: `bot${i}`,
+    d: path.wrap(state.d + 25 - i * 6 - Math.random() * 3),
+    v: 8,
+    base: 165 + Math.random() * 110, // each bot's own strength
+    phase: Math.random() * 6.3,
+    lane: lanes[i % lanes.length],
+    pose: makePose(),
+  }));
+}
 world.scene.add(rider.object);
 const cams = createCameras(world.camera, $('c'), path, terrain.heightAt);
 window.cwViewer = { world, terrain, ring, path }; // for inspection in the console
@@ -164,6 +170,11 @@ state.d = Math.min(state.d, path.length);
 $('scrub').max = Math.floor(path.length);
 $('loading').hidden = true;
 
+$('bots').onchange = () => {
+  state.bots = Number($('bots').value);
+  placeBots();
+};
+placeBots();
 $('cam').onchange = () => {
   state.cam = $('cam').value;
   cams.set(state.cam);
@@ -246,6 +257,7 @@ const pose = makePose();
 const pa = makePose();
 const pb = makePose();
 let v = 0;
+let lastDrawnD = state.d;
 let lodTick = 0;
 let landTris = 0;
 let last = performance.now();
@@ -254,19 +266,41 @@ let frameSum = 0;
 let statsAt = last;
 let urlAt = last;
 
+let simT = 0;
+const ahead = (d, selfIdx) => {
+  // Gap to the nearest rider ahead on the loop (you are index -1), for drafting.
+  let best = null;
+  const consider = (od) => {
+    const dd = path.closed ? (((od - d) % path.length) + path.length) % path.length : od - d;
+    if (dd > 0.5 && (best == null || dd < best)) best = dd;
+  };
+  if (selfIdx !== -1) consider(state.d);
+  bots.forEach((b, i) => i !== selfIdx && consider(b.d));
+  return best == null ? null : Math.max(0.3, best - 1.8);
+};
+let myK = 1;
 function simulate(dt) {
   let rem = dt * state.speed;
   while (rem > 1e-6) {
     const h = Math.min(0.05, rem);
     rem -= h;
-    v = speedStep(v, { power: state.watts, grade: route.gradeAt(state.d), massKg: MASS, altM: route.eleAt(state.d) }, h);
+    simT += h;
+    for (let i = 0; i < bots.length; i++) {
+      const b = bots[i];
+      const g = route.gradeAt(b.d);
+      const power = b.base * (1 + 0.12 * Math.sin(simT * 0.07 + b.phase)) * (g > 0.04 ? 1.08 : 1);
+      b.v = speedStep(b.v, { power, grade: g, massKg: MASS, kDraft: draftFactor(ahead(b.d, i)), altM: route.eleAt(b.d) }, h);
+      b.d = path.wrap(b.d + b.v * h);
+    }
+    myK += (draftFactor(ahead(state.d, -1)) - myK) * Math.min(1, h / 0.8);
+    v = speedStep(v, { power: state.watts, grade: route.gradeAt(state.d), massKg: MASS, kDraft: myK, altM: route.eleAt(state.d) }, h);
     state.d += v * h;
     if (state.d >= path.length) state.d = path.closed ? state.d - path.length : 0; // a loop: next lap; a test route: start again
   }
 }
 
 function query() {
-  const q = new URLSearchParams({ route: state.route, d: String(Math.round(state.d / 10) * 10), cam: state.cam, tod: state.tod, speed: String(state.speed), w: String(state.watts) });
+  const q = new URLSearchParams({ route: state.route, d: String(Math.round(state.d / 10) * 10), cam: state.cam, tod: state.tod, speed: String(state.speed), w: String(state.watts), bots: String(state.bots) });
   if (!state.playing) q.set('play', '0');
   return q.toString();
 }
@@ -287,6 +321,8 @@ function showStats(now) {
     ['Elevation', `${route.eleAt(state.d).toFixed(0)} m`],
     ['Grade', `${(route.gradeAt(state.d) * 100).toFixed(1)} %`],
     ['Speed', `${(v * 3.6).toFixed(1)} km/h`],
+    ['Draft', myK < 0.97 ? `${Math.round((1 - myK) * 100)} % less drag` : '–'],
+    ['Riders', `you + ${bots.length} bots`],
     'sep',
     ['Terrain', `${terrain.stats.chunks} chunks, ${(terrain.stats.vertices / 1000).toFixed(0)} k vertices`],
     extraTris ? ['', extraTris] : null,
@@ -321,8 +357,23 @@ function tick(now) {
   path.at(state.d + 6, pb);
   const curvature = (pb.t.x - pa.t.x) * pose.r.x + (pb.t.z - pa.t.z) * pose.r.z;
   const cadence = state.playing && v > 0.5 ? 85 : 0;
+  if (Math.abs(state.d - lastDrawnD) > 60 && !(path.closed && Math.abs(state.d - lastDrawnD) > path.length - 60)) placeBots(); // jumped: bring the group along
+  lastDrawnD = state.d;
+  crowd.update(
+    bots.map((b) => {
+      path.at(b.d - 6, pa);
+      path.at(b.d + 6, pb);
+      path.at(b.d, b.pose);
+      const k = ((pb.t.x - pa.t.x) * b.pose.r.x + (pb.t.z - pa.t.z) * b.pose.r.z) / 12;
+      return { id: b.id, pose: b.pose, lane: b.lane, v: state.playing ? b.v : 0, cadence: state.playing && b.v > 0.5 ? 85 : 0, curvature: k };
+    }),
+    dt,
+  );
+  path.at(state.d - 6, pa);
+  path.at(state.d + 6, pb);
+  path.at(state.d, pose);
   rider.update(pose, { lane: 1.4, v: state.playing ? v : 0, cadence, curvature: curvature / 12, dt });
-  rider.object.visible = cams.mode !== 'first'; // in first person you are the rider: the camera would sit inside the helmet
+  rider.object.visible = cams.shot !== 'first'; // in first person you are the rider: the camera would sit inside the helmet
   cams.update(dt, { riderPos: rider.object.position, pose, d: state.d, lean: Math.atan((v * v * (curvature / 12)) / 9.81) });
   world.follow(rider.object.position);
   if (++lodTick % 6 === 1) {

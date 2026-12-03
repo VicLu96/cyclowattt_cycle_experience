@@ -84,6 +84,23 @@ function build(def) {
 const cache = new Map();
 export const ROUTES = DEFS.map((d) => ({ id: d.id, name: d.name, length: d.length, about: d.about }));
 export const DEFAULT_ROUTE = 'quick';
+/** A loop ridden several times: the length is laps × the loop, and the profile repeats. */
+export function withLaps(route, laps) {
+  if (!laps || laps <= 1) return route;
+  const L = route.length;
+  const wrap = (d) => ((d % L) + L) % L;
+  return {
+    ...route,
+    length: L * laps,
+    laps,
+    lapLength: L,
+    gain: route.gain * laps,
+    name: `${route.name}, ${laps} laps`,
+    eleAt: (d) => route.eleAt(wrap(d)),
+    gradeAt: (d) => route.gradeAt(wrap(d)),
+  };
+}
+
 // Routes from circuit packs (lib/circuits.js) are registered here once loaded, so the physics can use them.
 const registered = new Map();
 export const registerRoute = (route) => registered.set(route.id, route);

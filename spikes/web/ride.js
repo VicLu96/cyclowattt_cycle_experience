@@ -3,7 +3,7 @@
 //   - the power-source card (lobby and ride): Bluetooth smart trainer or power meter, or simulated power
 //   - Ride: the physics loop on a Worker clock (keeps running in a hidden window), the ride screen and the results
 // Graphics are deliberately plain for now: numbers, a route profile and a rider table.
-import { getRoute } from './lib/routes.js';
+import { getRoute, withLaps } from './lib/routes.js';
 import { circuitInfo } from './lib/circuits.js';
 import { speedStep, draftFactor, BIKE_KG } from './lib/physics.js';
 import { SimPower, connectBluetooth, bluetoothSupport } from './lib/power.js';
@@ -181,9 +181,9 @@ export class Ride {
    * routeId, meId: this rider; card: the power-source card; others(): the other riders right now,
    * [{ id, name, d, v, p, fin, gone }]; onState(state): called at 10 Hz with this rider's state; isHost.
    */
-  constructor({ routeId, meId, card, others, onState, isHost = false }) {
+  constructor({ routeId, laps = 1, meId, card, others, onState, isHost = false }) {
     Object.assign(this, { meId, card, others, onState, isHost });
-    this.route = getRoute(routeId);
+    this.route = withLaps(getRoute(routeId), laps); // laps: circuits ridden more than once
     this.d = 0;
     this.v = 0;
     this.k = 1;
@@ -275,6 +275,7 @@ export class Ride {
     $('hPower').textContent = avg;
     $('hSpeed').textContent = (this.v * 3.6).toFixed(1);
     $('hDist').textContent = fmtKm(this.d);
+    if (this.route.laps) $('hDistOf').textContent = `of ${(this.route.length / 1000).toFixed(1)} km · lap ${Math.min(this.route.laps, Math.floor(this.d / this.route.lapLength) + 1)} of ${this.route.laps}`;
     $('hTime').textContent = fmtTime(this.fin ?? (this.startAt == null ? 0 : now - this.startAt));
     const g = this.route.gradeAt(this.d) * 100;
     $('hGrade').textContent = `${g > 0.05 ? '+' : ''}${g.toFixed(1)}`;

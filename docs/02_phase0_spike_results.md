@@ -421,3 +421,29 @@ Pipeline: `spikes/tools/circuit/build.mjs` (`npm run circuit -- aegerisee`), con
 - Riders who join after the start build the world during their ride.
 - Rider models are full meshes each (fine for a handful; instancing for big groups comes with M4).
 - A narrow window gets a horizontal scrollbar on the ride page.
+
+## 12. Laps, group riders, cameras, and only the two circuits (2026-12-03)
+
+**Only the two Ägerisee circuits** (your request): the host's route list and the viewer offer just the Raten loop (the default) and the Ägerisee loop (over the hill).
+- The four formula test routes are gone from the lists, and the viewer's test-route code (`world/synthetic.js`) is removed.
+- The formulas stay in `lib/routes.js` only for the automated physics tests (`npm run test:ride`, still passing).
+
+**Laps:**
+- For a circuit the host picks 1–5 laps; the lobby and start messages carry them.
+- The route becomes laps × the loop, with the profile repeating (`withLaps` in `lib/routes.js`).
+- The ride shows "of 57.5 km · lap 2 of 2".
+- **Checked on the Raten loop, 2 laps:** 57,523 m, lap 2 after the line at 28.7 km, no finish after the first lap.
+
+**Group riders (`world/crowd.js`):**
+- One hidden "puppet" rider is posed for each rider in turn. The world matrix of each of its ~33 parts goes into that part's `InstancedMesh`, so a group costs the same draw calls as one rider.
+- Each rider keeps its own wheel, crank and lean angles (`state` in `rider.update`).
+- The ride draws all other riders this way, with name tags; your own rider stays a full model.
+
+**Bots in the viewer:**
+- "Riders: just you / + 5 / + 10 / + 20 bots".
+- Each bot has its own strength (165–275 W), slowly varying, a little more on climbs, with the same physics and drafting (nearest rider ahead, one lane), lanes 0.5–2.1 m right of the centre line.
+- Your rider drafts behind them too (the statistics show "Draft 8 % less drag").
+- A jump along the route brings the group along.
+- **With 20 bots** on the lake road: 60 fps, 0.89 M triangles, 342 draw calls (the crowd's ~33 parts count twice with shadows).
+
+**Cameras:** chase, first person, **side** (across the road, looking back at the group), drone, and **cinematic** (switches between chase, side, a high view and first person every 8–12 s). In the ride, the Camera button cycles chase → first person → side.

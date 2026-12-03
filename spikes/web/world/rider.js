@@ -152,24 +152,25 @@ export function createRider({ jersey = 0xff6a00, jerseyMap = null } = {}) {
     if (o.isMesh) o.castShadow = true;
   });
 
-  let wheelAngle = 0;
-  let crankAngle = 0;
-  let leanAngle = 0;
+  const own = { wheel: 0, crank: 0, lean: 0 }; // this rider's wheel, crank and lean angles
   const target = new THREE.Vector3();
   return {
     object: root,
-    /** pose: from Path.at(); lane: metres right of the centre line; v: m/s; cadence: rpm; curvature: 1/m (+ = bending right). */
-    update(pose, { lane = 1.4, v = 0, cadence = 0, curvature = 0, dt = 0 }) {
+    /**
+     * pose: from Path.at(); lane: metres right of the centre line; v: m/s; cadence: rpm; curvature: 1/m (+ = bending
+     * right). state: optional angles object, so one puppet can pose many riders (crowd.js).
+     */
+    update(pose, { lane = 1.4, v = 0, cadence = 0, curvature = 0, dt = 0, state = own }) {
       root.position.copy(pose.p).addScaledVector(pose.r, lane);
       target.copy(root.position).add(pose.t);
       root.lookAt(target);
-      wheelAngle += (v * dt) / R;
-      for (const w of wheels) w.rotation.x = wheelAngle;
-      if (cadence > 0) crankAngle += (cadence / 60) * 2 * Math.PI * dt;
-      poseLegs(crankAngle);
+      state.wheel += (v * dt) / R;
+      for (const w of wheels) w.rotation.x = state.wheel;
+      if (cadence > 0) state.crank += (cadence / 60) * 2 * Math.PI * dt;
+      poseLegs(state.crank);
       const want = Math.max(-0.45, Math.min(0.45, Math.atan((v * v * curvature) / 9.81)));
-      leanAngle += (want - leanAngle) * Math.min(1, dt * 4);
-      lean.rotation.z = leanAngle; // + rotates the top toward local −x, which is the rider's right
+      state.lean += (want - state.lean) * Math.min(1, dt * 4);
+      lean.rotation.z = state.lean; // + rotates the top toward local −x, which is the rider's right
     },
   };
 }
