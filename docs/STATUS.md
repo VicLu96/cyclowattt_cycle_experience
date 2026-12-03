@@ -1,6 +1,6 @@
 # CycloWattt — status and how to continue
 
-Last updated: 2026-12-02, after milestone M3 (first version). This file is the hand-over point: read it first when picking the work up again.
+Last updated: 2026-12-03, after milestone M6 (3D in the ride, first version). This file is the hand-over point: read it first when picking the work up again.
 
 ## Live
 
@@ -21,6 +21,7 @@ Last updated: 2026-12-02, after milestone M3 (first version). This file is the h
 | Branding prototype | CYCLOWATT arches (start/finish, Raten pass), 76 roadside boards, km-to-go boards, **jersey** | `world/branding.js`, logos in `brand/` and `spikes/web/public/brand/` |
 | M2 | Ground from SWISSIMAGE (year 2019) + OSM land cover; Lambert ground shader | `world/ground.js`, pipeline stages 5–6 |
 | M3 (first version) | 2,268 houses with gable or flat roofs, 16,755 measured trees + 23k forest fill, railway, fences, lamps, bus stops, zebra crossings, village signs | `world/objects.js`, pipeline stage 7 (OSM features + NFI vegetation height model) |
+| M6 (first version) | The 3D world in the real ride: circuits in the host's route list (Raten default), route profile from the pack drives physics + trainer, world built in the lobby, 3D view above the numbers with all riders and name tags, plain-view fallback | `lib/circuits.js`, `world/rideworld.js`, `world/scene.js`, `ride.js` (#start3d), `app.js` (prepareWorld) |
 
 Results and numbers: `docs/02_phase0_spike_results.md` §§5–9. Plans: `docs/01_implementation_plan.md` (decision log §12, backlog §13), `docs/03_ride_graphics_plan.md` (graphics; milestones §10).
 
@@ -63,7 +64,7 @@ Asked for by Victor: "add the houses, trees and everything that is next to the s
   - better tree models (billboards beyond ~200 m)
   - hedges and fences beyond OSM, benches and fountains, kerbs and pavements in villages
 - M4: animated riders + bot riders in the viewer.
-- M6: the 3D view in the actual ride (route choice, pack loading in the lobby, overlay HUD, fallback).
+- M6 follow-ups: laps on circuits; late joiners build the world during their ride; the viewer could use `world/scene.js` too.
 - M7: quality presets, mobile check, screenshot test bench.
 
 ## Open questions for Victor

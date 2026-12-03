@@ -4,6 +4,7 @@
 //   - Ride: the physics loop on a Worker clock (keeps running in a hidden window), the ride screen and the results
 // Graphics are deliberately plain for now: numbers, a route profile and a rider table.
 import { getRoute } from './lib/routes.js';
+import { circuitInfo } from './lib/circuits.js';
 import { speedStep, draftFactor, BIKE_KG } from './lib/physics.js';
 import { SimPower, connectBluetooth, bluetoothSupport } from './lib/power.js';
 
@@ -204,6 +205,7 @@ export class Ride {
     this.clock.onmessage = () => this.#tick();
     this.clock.postMessage(50); // 20 Hz physics, 10 Hz state messages, 4 Hz screen
     this.#keepAwake();
+    this.#start3d(routeId);
   }
 
   /** startAt: performance.now() time of the start (in the future during the countdown). d0: resume distance. */
@@ -381,8 +383,60 @@ export class Ride {
     }
   }
 
+  /**
+   * The 3D view (milestone M6), for circuits only. It loads in the background while the plain view already works,
+   * and is skipped without WebGL2 or when the rider switched it off. Physics never waits for it.
+   */
+  #start3d(routeId) {
+    const c = circuitInfo(routeId);
+    const box = $('ride3d');
+    const toggle = $('ride3dToggle');
+    const cam = $('ride3dCam');
+    box.hidden = true;
+    toggle.hidden = !c;
+    cam.hidden = true;
+    if (!c) return;
+    const off = () => localStorage.getItem('cw.ride3d') === 'off';
+    const say = (t) => ($('ride3dStatus').textContent = t);
+    const start = async () => {
+      box.hidden = false;
+      say('Loading the 3D world…');
+      try {
+        const m = await import('./world/rideworld.js');
+        if (!m.webgl2Available()) throw new Error('this browser has no WebGL2');
+        this.world3d = await m.startRideWorld({ box, packBase: c.pack, ride: this, status: say });
+        if (this.ended) this.world3d.stop();
+        say('');
+        cam.hidden = false;
+      } catch (e) {
+        say(`The 3D view could not start (${e.message}). The ride goes on in the plain view.`);
+        setTimeout(() => (box.hidden = true), 6000);
+      }
+    };
+    toggle.textContent = off() ? 'Show 3D view' : 'Hide 3D view';
+    toggle.onclick = () => {
+      if (this.world3d) {
+        this.world3d.stop();
+        this.world3d = null;
+        box.hidden = true;
+        cam.hidden = true;
+        localStorage.setItem('cw.ride3d', 'off');
+        toggle.textContent = 'Show 3D view';
+      } else {
+        localStorage.removeItem('cw.ride3d');
+        toggle.textContent = 'Hide 3D view';
+        start();
+      }
+    };
+    cam.onclick = () => this.world3d?.nextCamera();
+    if (!off()) start();
+  }
+
   /** The host ended the rideout: stop and show the results. */
   end(results) {
+    this.world3d?.stop();
+    this.world3d = null;
+    $('ride3d').hidden = true;
     this.ended = true;
     this.clock.postMessage(0);
     this.clock.terminate();

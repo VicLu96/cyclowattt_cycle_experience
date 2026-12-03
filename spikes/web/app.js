@@ -9,6 +9,25 @@ import { Directory, newRideout, loadMine, upsertMine, removeMine, findMine, isOv
 import QRCode from 'qrcode';
 import { setupPowerCard, Ride, COUNTDOWN_MS, rankEntries, deviceLabel, sanitizeDevice, isReady, fmtTime } from './ride.js';
 import { ROUTES, DEFAULT_ROUTE, getRoute, routeSummary } from './lib/routes.js';
+import { CIRCUITS, isCircuit, circuitInfo, ensureCircuitRoute } from './lib/circuits.js';
+
+// Build a circuit's 3D world in the lobby, while everyone waits (it takes a few seconds and blocks the page), so the
+// ride can switch it on at once at the start. Progress shows at the bottom of the power card.
+let worldFor = null;
+function prepareWorld(routeId) {
+  const c = circuitInfo(routeId);
+  const note = (t) => {
+    $('world3dNote').hidden = !t;
+    $('world3dNote').textContent = t;
+  };
+  if (!c || worldFor === routeId || localStorage.getItem('cw.ride3d') === 'off') return;
+  worldFor = routeId;
+  note('3D world: preparing… (the page may pause for a few seconds)');
+  import('./world/rideworld.js')
+    .then((m) => m.prepareRideWorld(c.pack, (t) => note(`3D world: ${t.replace(/…$/, '')}…`)))
+    .then(() => note(`3D world: ready ✓ (${c.name.replace(/ \(.*\)$/, '')})`))
+    .catch((e) => note(`No 3D view on this computer (${e.message}); you'll ride in the plain view.`));
+}
 
 const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const isPrivateIp = (h) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local');
@@ -428,7 +447,9 @@ async function host(code, rideout = findMine(code)) {
   let startAt = null; // performance.now() of the start
   let ended = false;
   let ride = null;
-  let routeId = ROUTES.some((r) => r.id === localStorage.getItem('cw.route')) ? localStorage.getItem('cw.route') : DEFAULT_ROUTE;
+  // The 3D circuits come first; the Raten loop is the default.
+  const savedRoute = localStorage.getItem('cw.route');
+  let routeId = ROUTES.some((r) => r.id === savedRoute) || isCircuit(savedRoute) ? savedRoute : CIRCUITS[0].id;
   const phaseNow = () => (ended ? 'ended' : !started ? 'lobby' : performance.now() < startAt ? 'countdown' : 'riding');
 
   function renderInfo() {
@@ -510,20 +531,31 @@ async function host(code, rideout = findMine(code)) {
     onChange: () => {
       broadcastLobby();
       renderRiders();
+      if (card.source && !started && isCircuit(routeId)) prepareWorld(routeId); // build the 3D world while waiting
     },
   });
   card.place($('hostPowerSlot'));
 
   // ---- route ----
   $('routeSel').replaceChildren(
+    ...CIRCUITS.map((c) => {
+      const o = el('option', null, `${c.name} · ${c.summary}`);
+      o.value = c.id;
+      return o;
+    }),
     ...ROUTES.map((r) => {
-      const o = el('option', null, `${r.name} · ${routeSummary(getRoute(r.id))}`);
+      const o = el('option', null, `${r.name} (plain test route) · ${routeSummary(getRoute(r.id))}`);
       o.value = r.id;
       return o;
     }),
   );
   $('routeSel').value = routeId;
-  const showRoute = () => ($('routeAbout').textContent = getRoute(routeId).about);
+  const showRoute = () => {
+    const c = circuitInfo(routeId);
+    $('routeAbout').textContent = c ? `${c.about} Everyone sees it in 3D (a plain view where 3D isn't available).` : getRoute(routeId).about;
+    if (c) ensureCircuitRoute(routeId).catch((e) => log(`circuit ${routeId}: ${e.message}`)); // load its route early
+    if (c && card.source) prepareWorld(routeId); // and build its 3D world while waiting
+  };
   showRoute();
   $('routeSel').onchange = () => {
     routeId = $('routeSel').value;
@@ -663,11 +695,24 @@ async function host(code, rideout = findMine(code)) {
   }
 
   // ---- step 4: start ----
-  $('startBtn').onclick = () => {
+  $('startBtn').onclick = async () => {
     if (started) return;
     const missing = missingPower();
     const effect = missingEffect(missing);
     if (missing.length && !confirm(`${missingText(missing)} ${effect.charAt(0).toUpperCase()}${effect.slice(1)}\n\nStart now?`)) return;
+    if (isCircuit(routeId)) {
+      // The circuit's route must be loaded before the physics starts (small: ~100 KB, usually already there).
+      $('startBtn').disabled = true;
+      $('startHint').textContent = 'Loading the circuit…';
+      try {
+        await ensureCircuitRoute(routeId);
+      } catch (e) {
+        $('startHint').textContent = `Could not load the circuit (${e.message}). Pick another route or try again.`;
+        $('startBtn').disabled = false;
+        return;
+      }
+      if (started) return;
+    }
     started = true;
     startAt = performance.now() + COUNTDOWN_MS;
     toRiders({ t: 'start', inMs: COUNTDOWN_MS, route: routeId });
@@ -892,6 +937,7 @@ async function join(code, knownInfo = null) {
     onChange: (dev) => {
       sendCtrl({ t: 'device', device: dev });
       renderLobby();
+      if (card.source && !ride && isCircuit(routeId)) prepareWorld(routeId); // build the 3D world while waiting
     },
   });
   card.place($('joinPowerSlot'));
@@ -1112,7 +1158,7 @@ async function join(code, knownInfo = null) {
     if (m.t === 'info') updateInfo(m.info);
     else if (m.t === 'lobby') onLobby(m);
     else if (m.t === 'start') {
-      if (ROUTES.some((r) => r.id === m.route)) routeId = m.route;
+      if (ROUTES.some((r) => r.id === m.route) || isCircuit(m.route)) routeId = m.route;
       phase = 'countdown';
       rideStartLocal = performance.now() + num(m.inMs);
       enterRide(0); // everyone in the lobby comes along
@@ -1121,7 +1167,13 @@ async function join(code, knownInfo = null) {
 
   function onLobby(m) {
     phase = ['lobby', 'countdown', 'riding', 'ended'].includes(m.phase) ? m.phase : 'lobby';
-    if (ROUTES.some((r) => r.id === m.route)) routeId = m.route;
+    if (ROUTES.some((r) => r.id === m.route) || isCircuit(m.route)) {
+      routeId = m.route;
+      if (isCircuit(routeId)) {
+        ensureCircuitRoute(routeId).catch(() => {}); // load the circuit's route while waiting
+        if (card.source) prepareWorld(routeId); // and build its 3D world
+      }
+    }
     if (Array.isArray(m.riders))
       lobby = m.riders.slice(0, 200).map((r) => ({ id: String(r.id), name: String(r.name ?? '').slice(0, LIMITS.hostName) || 'Rider', host: !!r.host, device: sanitizeDevice(r.device) }));
     if (Number.isFinite(m.elapsedMs)) rideStartLocal = performance.now() - m.elapsedMs;
@@ -1191,7 +1243,16 @@ async function join(code, knownInfo = null) {
 
   // ---- step 5: ride ----
   let saveTick = 0;
-  function enterRide(d0) {
+  let entering = false;
+  async function enterRide(d0) {
+    if (ride || entering) return;
+    entering = true;
+    try {
+      await ensureCircuitRoute(routeId); // circuits: the route comes from the pack
+    } catch (e) {
+      log(`circuit ${routeId}: ${e.message}`);
+    }
+    entering = false;
     if (ride) return;
     ride = new Ride({
       routeId,

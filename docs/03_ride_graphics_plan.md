@@ -447,7 +447,7 @@ Each milestone ends with something to look at in the viewer, and a short note in
 | M3 ✓ (first version, for your review) | Buildings, trees, water, roadside (done 2026-12-02, results §10) | 6.5–6.7 and 6.6b (everything next to the road) with level of detail | The villages and forest are recognisable from the road; medium preset still at 60 fps | 2–3 sessions |
 | M4 | Riders and cameras | Animated riders (cadence, speed, lean), jersey colours, names, lanes, bots; all camera modes | A group of 10 bots looks like a group; all cameras work | 1–2 sessions |
 | M5 (first prototype ✓) | CYCLOWATT branding (prototype 2026-12-02: arches, boards, distance boards; see results §8) | Board placement, atlas from `brand/`, start/finish arch, climb flags, distance boards | Boards on the whole loop, none in bends; frame rate unchanged with branding on or off | 1 session |
-| M6 | Into the ride | Route in the host's list with laps, pack loading in the lobby, 3D ride screen with overlay, fallback | A rideout with 3 tabs on the 3D circuit, start to results; a rider without WebGL rides in the plain view | 2 sessions |
+| M6 ✓ (first version, 2026-12-03, results §11) | Into the ride | Route in the host's list with laps, pack loading in the lobby, 3D ride screen with overlay, fallback | A rideout with 3 tabs on the 3D circuit, start to results; a rider without WebGL rides in the plain view | 2 sessions |
 | M7 | Quality and polish | Presets with the automatic step-down, the screenshot test bench, mobile check, credits | Test bench runs; an Android phone rides on "low" at 30 fps or falls back cleanly | 1–2 sessions |
 
 **Total:** about 12–16 sessions.

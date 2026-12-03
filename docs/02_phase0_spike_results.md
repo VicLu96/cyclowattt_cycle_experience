@@ -389,3 +389,35 @@ Pipeline: `spikes/tools/circuit/build.mjs` (`npm run circuit -- aegerisee`), con
 - Benches, fountains, kerbs and pavements.
 - Tree models are simple cones and blobs.
 - The first build of the viewer takes ~5 s.
+
+## 11. The 3D world in the ride, milestone M6 (2026-12-03)
+
+**How it works:**
+- **Route list:** the host's list now offers the 3D circuits first (Raten loop, the default, and the Ägerisee loop), then the plain test routes.
+- **Physics:**
+  - A circuit's route comes from its pack's small `circuit.json`. It's registered with `lib/routes.js`, so the physics and the trainer's gradient follow the real road.
+  - It loads as soon as the circuit is chosen, and the start (and every rider's ride) waits for it. It's ~100 KB and usually already there.
+- **Lobby:**
+  - Once a rider (or the host) has a power source and the route is a circuit, the 3D world is **built in the lobby**: download ~11 MB, build ~5 s.
+  - The power card shows "3D world: preparing… / ready ✓".
+- **Ride screen:**
+  - The 3D view sits above the numbers.
+  - It shows your rider in the CYCLOWATT jersey, chase camera (a button switches to first person), and every other rider with a name tag.
+  - Your rider moves smoothly between physics ticks; the others come from the host's snapshots.
+  - "Hide 3D view" switches back to the plain view, and the choice is remembered.
+- **Fallback:** without WebGL2, or if loading fails, the ride goes on in the plain view, with a short note.
+- **Bundle:** the rideouts app stays at 111 KB; Three.js and the world load only for a circuit.
+
+**Found and fixed during testing:**
+- The first version built the world at the start. Building blocks the page for ~5 s, so the physics of that tab stood still while the race clock ran: the host was at 5 m while the rider was at 40 m.
+- Building in the lobby fixed it. In the second run, host and rider stayed in step (host 23 m, rider 31–33 m, each seeing the other at the same place).
+
+**Tested:** a host and a rider tab on this PC, both with simulated power.
+- Both prepared the world in the lobby, started together, and saw each other on the road in Oberägeri.
+- Ending the rideout showed the results.
+
+**Not yet:**
+- Laps on the circuits.
+- Riders who join after the start build the world during their ride.
+- Rider models are full meshes each (fine for a handful; instancing for big groups comes with M4).
+- A narrow window gets a horizontal scrollbar on the ride page.

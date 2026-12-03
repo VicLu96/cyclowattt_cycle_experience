@@ -84,7 +84,11 @@ function build(def) {
 const cache = new Map();
 export const ROUTES = DEFS.map((d) => ({ id: d.id, name: d.name, length: d.length, about: d.about }));
 export const DEFAULT_ROUTE = 'quick';
+// Routes from circuit packs (lib/circuits.js) are registered here once loaded, so the physics can use them.
+const registered = new Map();
+export const registerRoute = (route) => registered.set(route.id, route);
 export function getRoute(id) {
+  if (registered.has(id)) return registered.get(id);
   const def = DEFS.find((d) => d.id === id) ?? DEFS[0];
   if (!cache.has(def.id)) cache.set(def.id, build(def));
   return cache.get(def.id);

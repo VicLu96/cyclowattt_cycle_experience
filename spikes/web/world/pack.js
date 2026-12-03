@@ -74,29 +74,45 @@ function routeFromPath(path, meta) {
   };
 }
 
+const routeCache = new Map();
+/**
+ * Just the route of a circuit (circuit.json, ~100 KB): the smooth closed road line and the profile for the physics.
+ * Cached per pack, so the ride and the 3D world share one copy.
+ */
+export function loadCircuitRoute(base) {
+  if (!routeCache.has(base))
+    routeCache.set(
+      base,
+      (async () => {
+        const meta = await (await fetch(`${base}circuit.json`)).json();
+        // The road line: a smooth closed curve through the 5 m samples, resampled every ~1.5 m by arc length.
+        const r = meta.route;
+        const ctrl = r.x.map((x, i) => new THREE.Vector3(x, r.y[i], r.z[i]));
+        const curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal');
+        curve.arcLengthDivisions = ctrl.length * 8;
+        const total = curve.getLength();
+        const n = Math.round(total / STEP);
+        const pts = curve.getSpacedPoints(n).slice(0, n);
+        const path = new Path(
+          Float64Array.from(pts, (p) => p.x),
+          Float64Array.from(pts, (p) => p.y),
+          Float64Array.from(pts, (p) => p.z),
+          total / n,
+          true,
+        );
+        return { meta, path, route: routeFromPath(path, meta) };
+      })(),
+    );
+  return routeCache.get(base);
+}
+
 export async function loadCircuitPack(base, onProgress = () => {}) {
   onProgress('Loading the circuit…');
-  const meta = await (await fetch(`${base}circuit.json`)).json();
+  const { meta, path, route } = await loadCircuitRoute(base);
   onProgress('Loading the terrain…');
   const [midBytes, farBytes, lakeBytes] = await Promise.all([fetchBin(base + meta.mid.file), fetchBin(base + meta.far.file), meta.lake ? fetchBin(base + meta.lake.file) : null]);
   const mid = makeGrid(meta.mid, midBytes);
   const far = makeGrid(meta.far, farBytes);
-
-  // The road line: a smooth closed curve through the 5 m samples, resampled every ~1.5 m by arc length.
-  const r = meta.route;
-  const ctrl = r.x.map((x, i) => new THREE.Vector3(x, r.y[i], r.z[i]));
-  const curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal');
-  curve.arcLengthDivisions = ctrl.length * 8;
-  const total = curve.getLength();
-  const n = Math.round(total / STEP);
-  const pts = curve.getSpacedPoints(n).slice(0, n);
-  const path = new Path(
-    Float64Array.from(pts, (p) => p.x),
-    Float64Array.from(pts, (p) => p.y),
-    Float64Array.from(pts, (p) => p.z),
-    total / n,
-    true,
-  );
 
   // Land cover (one class per 10 m cell) and the aerial colour images, if the pack has them.
   let land = null;
@@ -156,5 +172,5 @@ export async function loadCircuitPack(base, onProgress = () => {}) {
       at: (x, z) => isLake(Math.round((x - x0) / cell), Math.round((z - z0) / cell)),
     };
   }
-  return { meta, path, route: routeFromPath(path, meta), mid, far, lake, land, ground, features, trees };
+  return { meta, path, route, mid, far, lake, land, ground, features, trees };
 }
